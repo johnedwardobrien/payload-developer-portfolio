@@ -23,11 +23,14 @@ const updateSchema = <G extends CriterionGroup>(group: G) =>
   })
 
 export const recordCriteriaSchema = z.object({
-  updates: z.object(
-    Object.fromEntries(CRITERION_GROUPS.map((g) => [g, updateSchema(g)])) as {
-      [G in CriterionGroup]: ReturnType<typeof updateSchema<G>>
-    },
-  ),
+  updates: z
+    .object(
+      Object.fromEntries(CRITERION_GROUPS.map((g) => [g, updateSchema(g)])) as {
+        [G in CriterionGroup]: ReturnType<typeof updateSchema<G>>
+      },
+    )
+    .partial()
+    .describe('Only the groups this message touches; omit the rest'),
   searchSummary: z
     .string()
     .describe('One or two sentences describing the ideal dog for this person, combining the previous summary with this message'),
@@ -41,7 +44,7 @@ export type CriteriaUpdates = z.infer<typeof recordCriteriaSchema>['updates']
 const SYSTEM_PROMPT = `You parse one message from a person choosing a dog breed into structured breed criteria.
 
 Rules:
-- Record only what this message says or clearly implies. For groups the message does not touch, return status "unknown" with every value "unknown" or empty.
+- Record only what this message says or clearly implies. Include in updates only groups this message says or implies something about; omit the rest.
 - "stated": use only when every value you fill in that group was said directly, including a clear "no" ("no kids", "no allergies", "I don't mind barking"). If any value you fill is an inference, use "implied" for the group.
 - "implied": a reasonable inference that was not said outright ("I run marathons" implies high activity; "my flat" implies an apartment; "I'm single" implies no kids but says nothing about pets).
 - Fill only the values the message covers; leave the rest "unknown". Do not guess pets from a mention of kids, or kids from a mention of pets.
@@ -131,5 +134,8 @@ const mergeAnswer = (group: CriterionGroup, current: CriterionAnswer, update: Cr
 /** Deterministic merge of one message's updates into the running criteria. */
 export const mergeCriteria = (criteria: CriteriaState, updates: CriteriaUpdates): CriteriaState =>
   Object.fromEntries(
-    CRITERION_GROUPS.map((g) => [g, mergeAnswer(g, criteria[g], updates[g] as CriterionUpdate)]),
+    CRITERION_GROUPS.map((g) => {
+      const update = updates[g] as CriterionUpdate | undefined
+      return [g, update ? mergeAnswer(g, criteria[g], update) : criteria[g]]
+    }),
   ) as CriteriaState
