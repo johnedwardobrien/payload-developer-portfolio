@@ -11,6 +11,7 @@ import { FormBlock } from '@/blocks/Form/Component'
 import { MediaBlock } from '@/blocks/MediaBlock/Component'
 import { SideTabPanel } from '@/blocks/SideTabPanel/Component'
 import { ChatWindow } from '@/blocks/ChatWindow/Component'
+import { NewDogFinder } from '@/blocks/NewDogFinder/Component'
 import { ContentChat } from '@/blocks/ContentChat/Component'
 import { YachtParallax } from '@/blocks/YachtParallax/Component'
 
@@ -24,6 +25,7 @@ const blockComponents = {
   mediaBlock: MediaBlock,
   sideTabPanel: SideTabPanel,
   chatWindow: ChatWindow,
+  newDogFinder: NewDogFinder,
   contentChat: ContentChat,
   yachtParallax: YachtParallax,
 }

@@ -222,6 +222,7 @@ export interface Page {
     | FormBlock
     | SideTabPanel
     | ChatWindow
+    | NewDogFinder
     | ContentChat
     | YachtParallax
   )[];
@@ -1033,6 +1034,18 @@ export interface Placeholder {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "NewDogFinder".
+ */
+export interface NewDogFinder {
+  title?: string | null;
+  helpText?: string | null;
+  placeholders?: Placeholder[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'newDogFinder';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ContentChat".
  */
 export interface ContentChat {
@@ -1519,6 +1532,7 @@ export interface PagesSelect<T extends boolean = true> {
         formBlock?: T | FormBlockSelect<T>;
         sideTabPanel?: T | SideTabPanelSelect<T>;
         chatWindow?: T | ChatWindowSelect<T>;
+        newDogFinder?: T | NewDogFinderSelect<T>;
         contentChat?: T | ContentChatSelect<T>;
         yachtParallax?: T | YachtParallaxSelect<T>;
       };
@@ -1706,6 +1720,21 @@ export interface ChatWindowSelect<T extends boolean = true> {
  */
 export interface PlaceholderSelect<T extends boolean = true> {
   textInput?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "NewDogFinder_select".
+ */
+export interface NewDogFinderSelect<T extends boolean = true> {
+  title?: T;
+  helpText?: T;
+  placeholders?:
+    | T
+    | {
+        placeholder?: T | PlaceholderSelect<T>;
+      };
   id?: T;
   blockName?: T;
 }

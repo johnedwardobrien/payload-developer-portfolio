@@ -11,6 +11,7 @@ import { FormBlock } from '../../blocks/Form/config'
 import { SideTabPanel } from '../../blocks/SideTabPanel/config'
 import { MediaBlock } from '../../blocks/MediaBlock/config'
 import { ChatWindow } from '../../blocks/ChatWindow/config'
+import { NewDogFinder } from '../../blocks/NewDogFinder/config'
 import { ContentChat } from '../../blocks/ContentChat/config'
 import { YachtParallax } from '../../blocks/YachtParallax/config'
 import { hero } from '@/heros/config'
@@ -88,6 +89,7 @@ export const Pages: CollectionConfig<'pages'> = {
                 FormBlock,
                 SideTabPanel,
                 ChatWindow,
+                NewDogFinder,
                 ContentChat,
                 YachtParallax,
               ],
