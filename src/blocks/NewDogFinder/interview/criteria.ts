@@ -121,7 +121,7 @@ export const FIELD_WEIGHTS: Record<CriterionGroup, Record<string, number>> = {
 
 export type StoredPrompt = { criterionKey: string; position: number }
 
-/** The interview_prompts row asked, word for word, when a weighted field is missing. */
+/** The interview_prompts row used as the reference question when a weighted field is missing. */
 export const FIELD_PROMPTS: Record<string, StoredPrompt> = {
   homeType: { criterionKey: 'apartment_friendly', position: 1 },
   hasAllergies: { criterionKey: 'hypoallergenic', position: 1 },

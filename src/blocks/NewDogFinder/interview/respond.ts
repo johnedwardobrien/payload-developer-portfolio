@@ -1,6 +1,7 @@
 import { dogQuery } from '@/utilities/dogDb'
 import { CRITERIA, FIELD_PROMPTS, type CriterionGroup } from './criteria'
 import { missingFields } from './fields'
+import { rewordQuestion } from './phrase'
 import type { InterviewState } from './types'
 
 type PromptRow = { criterion_key: string; position: number; prompt: string }
@@ -18,10 +19,11 @@ const loadStoredPrompts = (): Promise<PromptRow[]> => {
   return promptCache
 }
 
-/** The stored interview_prompts question for the group's most important missing detail, word for word. */
+/** The stored interview_prompts question for the group's most important missing detail, reworded to ask only for what is missing. */
 export const pickQuestion = async (state: InterviewState, group: CriterionGroup): Promise<string> => {
   const rows = await loadStoredPrompts()
-  const target = FIELD_PROMPTS[missingFields(group, state.criteria[group])[0] ?? '']
+  const missing = missingFields(group, state.criteria[group])
+  const target = FIELD_PROMPTS[missing[0] ?? '']
   const exact = target
     ? rows.find((row) => row.criterion_key === target.criterionKey && Number(row.position) === target.position)
     : undefined
@@ -31,5 +33,5 @@ export const pickQuestion = async (state: InterviewState, group: CriterionGroup)
 
   const prompt = (exact ?? fallback)?.prompt
   if (!prompt) throw new Error(`NewDogFinder: no stored interview prompt for ${group}`)
-  return prompt
+  return rewordQuestion(state, group, prompt, missing)
 }

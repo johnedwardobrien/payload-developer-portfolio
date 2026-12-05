@@ -4,8 +4,11 @@ import { deriveStatus, isKnown } from './fields'
 import { callStrict } from './model'
 import {
   IMPORTANCE,
+  MAX_CLARIFICATIONS,
   STATUSES,
+  clarificationSchema,
   groupValueSchemas,
+  type Clarification,
   type CriteriaState,
   type CriterionAnswer,
   type InterviewState,
@@ -28,6 +31,9 @@ export const recordCriteriaSchema = z.object({
   searchSummary: z
     .string()
     .describe('One or two sentences describing the ideal dog for this person, combining the previous summary with this message'),
+  ambiguities: z
+    .array(clarificationSchema)
+    .describe('At most 2 vague phrases from this message worth a clarifying question; usually empty'),
 })
 
 export type CriteriaUpdates = z.infer<typeof recordCriteriaSchema>['updates']
@@ -45,8 +51,28 @@ Rules:
 - Only fill sizePreference, colours or breedGroups when the person expresses that preference.
 - Answers to topics other than the question asked still count; record them in their own groups.
 
+Ambiguities:
+- Flag a phrase only when its plausible readings would set that group's values differently. Record your best reading as "implied" and list the readings as options.
+- Do not flag a phrase that only leaves a value unknown (e.g. "two kids" with no ages); a follow-up question already covers missing values.
+- Do not flag anything this message clarifies in answer to a clarifying question.
+- Typical cases:
+  - trainability: "listens" or "obedient" could mean easy to teach new things (wantsEasyToTrain yes) or reliable recall, coming back when called (wantsEasyToTrain yes, household importance high for prey drive).
+  - softPrefs: "guard dog" or "protective" could mean watchful and alerts you (withStrangers balanced) or protective of the home (withStrangers guardian).
+  - barking: "doesn't bark too much" could mean near silent (tolerance low) or barks only to alert (tolerance medium).
+  - activity: "active" or "big yard" could mean daily runs or hikes (high) or room to roam and play (moderate).
+  - livingSpace: "small place" could mean an apartment or a house with no yard.
+  - careAndAlone: "I work" could mean full days away (4_to_8) or a hybrid or home schedule (2_to_4); "low maintenance" could mean little grooming or little time needed.
+  - allergies: "a bit allergic" could mean allergy-friendly is required (hasAllergies yes) or a low-shedding coat is just preferred (wantsLowShedding yes).
+  - household: flag animals that visit or roam the property versus pets that live in the home only when it is unclear which they mean.
+
 Groups:
 ${CRITERION_GROUPS.map((g) => `- ${g}: ${CRITERIA[g].description}`).join('\n')}`
+
+/** This turn's ambiguities, capped and dropped for groups that are now fully stated. */
+export const nextClarifications = (criteria: CriteriaState, ambiguities: Clarification[]): Clarification[] =>
+  ambiguities
+    .filter((a) => criteria[a.group].status !== 'stated' && a.options.length >= 2)
+    .slice(0, MAX_CLARIFICATIONS)
 
 export const extractCriteria = async (
   state: InterviewState,
@@ -69,7 +95,7 @@ Person's message:
 ${userMessage}
 """`
 
-  return callStrict(recordCriteriaSchema, 'record_criteria', SYSTEM_PROMPT, user, 2048)
+  return callStrict(recordCriteriaSchema, 'record_criteria', SYSTEM_PROMPT, user, 2048, { strict: false })
 }
 
 type CriterionUpdate = Omit<CriterionAnswer, 'statedFields'>

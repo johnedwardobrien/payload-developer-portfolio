@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CriterionGroup } from '@/blocks/NewDogFinder/interview/criteria'
-import { mergeCriteria, type CriteriaUpdates } from '@/blocks/NewDogFinder/interview/extract'
+import { mergeCriteria, nextClarifications, type CriteriaUpdates } from '@/blocks/NewDogFinder/interview/extract'
 import { groupCredit } from '@/blocks/NewDogFinder/interview/fields'
 import {
   canSkipQuestions,
@@ -247,6 +247,47 @@ describe('planTurn', () => {
     const done = planTurn(stateFrom({ ...ALL_HARD, barking: { values: { tolerance: 'low' } }, softPrefs: { values: { colours: ['red'] } } })).state
     expect(done.stage).toBe('complete')
     expect(planTurn(done).action).toEqual({ type: 'recommend' })
+  })
+})
+
+describe('clarifications', () => {
+  const listens = { group: 'trainability' as const, phrase: 'listens', options: ['easy to teach', 'comes back when called'] }
+
+  it('clarifies when the slot already goes to that group', () => {
+    const { state, action } = planTurn(stateFrom(ALL_HARD, { pendingClarifications: [listens] }))
+    expect(action).toEqual({ type: 'clarify', ...listens })
+    expect(state.asked).toEqual([{ group: 'trainability', tier: 'strong' }])
+    expect(state.pendingGroup).toBe('trainability')
+    expect(remainingQuestions(state)).toBe(0)
+  })
+
+  it('does not displace a reserved slot', () => {
+    const barking = { group: 'barking' as const, phrase: 'not too much', options: ['near silent', 'alerts only'] }
+    const { action } = planTurn(stateFrom(ALL_HARD, { pendingClarifications: [barking] }))
+    expect(action).toEqual({ type: 'ask', group: 'trainability' })
+  })
+
+  it('does not displace an unknown hard filter', () => {
+    const active = { group: 'activity' as const, phrase: 'active', options: ['daily runs', 'room to roam'] }
+    expect(planTurn(stateFrom({}, { pendingClarifications: [active] })).action).toEqual({ type: 'ask', group: 'livingSpace' })
+  })
+
+  it('takes a free slot when it outranks the next group', () => {
+    const active = { group: 'activity' as const, phrase: 'active', options: ['daily runs', 'room to roam'] }
+    const spec: Fill = {
+      ...LONELY_SINGLE,
+      activity: { values: { level: 'high' }, importance: 'high' },
+      household: { values: { youngKids: 'no', olderKids: 'no' }, status: 'implied', importance: 'low' },
+    }
+    expect(planTurn(stateFrom(spec)).action).toEqual({ type: 'ask', group: 'household' })
+    expect(planTurn(stateFrom(spec, { pendingClarifications: [active] })).action).toEqual({ type: 'clarify', ...active })
+  })
+
+  it('drops clarifications for stated groups and caps them', () => {
+    const criteria = fill({ trainability: { values: { firstTimeOwner: 'yes', wantsEasyToTrain: 'yes' } } })
+    const barking = { group: 'barking' as const, phrase: 'quiet', options: ['silent', 'alerts'] }
+    const single = { group: 'activity' as const, phrase: 'active', options: ['runs'] }
+    expect(nextClarifications(criteria, [listens, single, barking, barking, barking])).toEqual([barking, barking])
   })
 })
 

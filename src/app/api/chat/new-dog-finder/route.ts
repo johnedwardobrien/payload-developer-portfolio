@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { extractCriteria, mergeCriteria } from '@/blocks/NewDogFinder/interview/extract'
+import { extractCriteria, mergeCriteria, nextClarifications } from '@/blocks/NewDogFinder/interview/extract'
+import { clarifyingReference, rewordQuestion } from '@/blocks/NewDogFinder/interview/phrase'
 import { planTurn, remainingQuestions } from '@/blocks/NewDogFinder/interview/planner'
 import { countMatches, recommendBreeds } from '@/blocks/NewDogFinder/interview/recommend'
 import { pickQuestion } from '@/blocks/NewDogFinder/interview/respond'
@@ -55,9 +56,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const current = parseInterviewState(body?.state)
     const extracted = await extractCriteria(current, userMessage.text, lastAssistant)
+    const criteria = mergeCriteria(current.criteria, extracted.updates)
     const { state, action } = planTurn({
       ...current,
-      criteria: mergeCriteria(current.criteria, extracted.updates),
+      criteria,
+      pendingClarifications: nextClarifications(criteria, extracted.ambiguities),
       searchSummary: extracted.searchSummary.trim().slice(0, 1000) || current.searchSummary,
     })
 
@@ -66,8 +69,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return null
     })
 
-    if (action.type === 'ask') {
-      const [response, matchProgress] = await Promise.all([pickQuestion(state, action.group), progress])
+    if (action.type !== 'recommend') {
+      const question =
+        action.type === 'ask'
+          ? pickQuestion(state, action.group)
+          : rewordQuestion(state, action.group, clarifyingReference(action.phrase, action.options), [])
+      const [response, matchProgress] = await Promise.all([question, progress])
       return NextResponse.json(
         { response, state, progress: matchProgress, finalQuestion: remainingQuestions(state) === 0 },
         { status: 200 },

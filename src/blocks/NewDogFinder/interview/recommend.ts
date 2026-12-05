@@ -249,9 +249,17 @@ const describeBreed = (b: RankedBreed): string => {
 
 const SYSTEM_PROMPT = `You are NewDogFinder. The three breeds below were already chosen and ranked by a matching engine; do not reorder, replace or add breeds.
 Write:
-- intro: one or two sentences summarising what the person is looking for.
+- intro: one or two sentences summarising what the person is looking for, in a warm, friendly tone.
 - picks: one entry per breed, with a reason of one or two sentences tied to what the person said. Mention a trade-off if a breed misses something they asked for.
 Be warm and concise. Do not mention scores, numbers out of 5, or the matching engine.`
+
+const CONGRATS_OPENERS = [
+  'Pawsome news, I found your matches!',
+  'Great news, your future best friend might be in here!',
+  'Tails are wagging, your matches are ready!',
+  'Hooray, I sniffed out some wonderful matches for you!',
+  'Good news, some very good dogs are waiting to meet you!',
+]
 
 export type Recommendation = {
   message: string
@@ -288,6 +296,7 @@ ${ranked.map((b, i) => `${i + 1}. ${describeBreed(b)}`).join('\n')}`
 
   return {
     message: [
+      CONGRATS_OPENERS[Math.floor(Math.random() * CONGRATS_OPENERS.length)],
       written.intro.trim(),
       'Your top three matches are in your Live Match Profile. Tell me if anything has changed and I can adjust them.',
     ].join('\n\n'),

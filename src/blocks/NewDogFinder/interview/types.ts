@@ -88,6 +88,17 @@ const criteriaStateSchema = z.object(
 
 const tierSchema = z.enum(['hard', 'strong', 'soft'])
 
+export const MAX_CLARIFICATIONS = 2
+
+export const clarificationSchema = z.object({
+  group: z.enum(CRITERION_GROUPS),
+  phrase: z.string().describe('The vague words, quoted from the message'),
+  options: z.array(z.string()).describe('2 or 3 short interpretations that would set the fields differently'),
+})
+
+/** A vague phrase in an answer whose readings would fill the group's fields differently. */
+export type Clarification = z.infer<typeof clarificationSchema>
+
 export const interviewStateSchema = z.object({
   version: z.literal(2),
   stage: z.enum(['opening', 'questioning', 'complete']),
@@ -96,6 +107,7 @@ export const interviewStateSchema = z.object({
   questionBudget: z.number().int().min(0).max(3).nullable(),
   asked: z.array(z.object({ group: z.enum(CRITERION_GROUPS), tier: tierSchema })).max(3),
   pendingGroup: z.enum(CRITERION_GROUPS).nullable(),
+  pendingClarifications: z.array(clarificationSchema).max(MAX_CLARIFICATIONS).default([]),
   searchSummary: z.string().max(1000),
   recommendations: z
     .array(z.object({ breedId: z.string(), name: z.string() }))
@@ -151,6 +163,7 @@ export const createInitialState = (): InterviewState => ({
   questionBudget: null,
   asked: [],
   pendingGroup: null,
+  pendingClarifications: [],
   searchSummary: '',
   recommendations: null,
 })

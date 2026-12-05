@@ -11,6 +11,26 @@ export type MatchPhase = 'profiling' | 'matching' | 'results'
 /** Time for the bar to fill to 100% before the matching text replaces it. */
 const BAR_FILL_MS = 900
 
+const PROGRESS_LINES = [
+  'Sniffing out breeds that fit your lifestyle...',
+  'Checking who plays nicely with your schedule...',
+  'Counting wagging tails...',
+  'Fluffing up the shortlist...',
+  'Asking the good boys and girls a few questions...',
+  'Measuring cuddle potential...',
+  'Following a very promising scent...',
+  'Lining up the top contenders for belly rubs...',
+]
+
+const pickLines = (count: number): string[] => {
+  const deck = [...PROGRESS_LINES]
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[deck[i], deck[j]] = [deck[j]!, deck[i]!]
+  }
+  return deck.slice(0, count)
+}
+
 const AnimatedNumber: React.FC<{ value: number }> = ({ value }) => {
   const spring = useSpring(0, { stiffness: 70, damping: 20 })
   const display = useTransform(spring, (v) => Math.round(v).toLocaleString())
@@ -36,6 +56,7 @@ export const MatchProfileCard: React.FC<MatchProfileCardProps> = ({
   recommendations,
 }) => {
   const [barFilled, setBarFilled] = useState(false)
+  const [lines] = useState(() => pickLines(3))
 
   useEffect(() => {
     if (phase !== 'matching') {
@@ -47,6 +68,7 @@ export const MatchProfileCard: React.FC<MatchProfileCardProps> = ({
   }, [phase])
 
   const percent = phase === 'profiling' ? Math.min(100, Math.max(0, coverage)) : 100
+  const stage = percent < 34 ? 0 : percent < 67 ? 1 : 2
 
   return (
     <div className="ndf-profile">
@@ -105,6 +127,18 @@ export const MatchProfileCard: React.FC<MatchProfileCardProps> = ({
                       of {progress.totalBreeds.toLocaleString()} breeds
                     </p>
                   )}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.p
+                      key={stage}
+                      className="ndf-progress-notes"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.3 }}
+                    >
+                      {lines[stage]}
+                    </motion.p>
+                  </AnimatePresence>
                 </motion.div>
               ) : (
                 <motion.p
