@@ -52,7 +52,7 @@ export const buildFilters = (c: CriteriaState): HardFilter[] => {
   }
   if (livingSpace.values.sizePreference.length > 0) {
     const sizes = new Set<string>(livingSpace.values.sizePreference)
-    filters.push({ key: 'size', weight: 30, passes: (b) => b.size_category !== null && sizes.has(b.size_category) })
+    filters.push({ key: 'size', weight: 30, passes: (b) => b.size_category === null || sizes.has(b.size_category) })
   }
   if (allergies.values.hasAllergies === 'yes' || allergies.values.wantsLowShedding === 'yes') {
     filters.push({
@@ -62,28 +62,28 @@ export const buildFilters = (c: CriteriaState): HardFilter[] => {
     })
   }
   if (household.values.youngKids === 'yes') {
-    filters.push({ key: 'youngKids', weight: CRITERIA.household.weight, passes: (b) => (b.scores.child_friendly ?? 0) >= 4 })
+    filters.push({ key: 'youngKids', weight: CRITERIA.household.weight, passes: (b) => (b.scores.child_friendly ?? 5) >= 4 })
   }
   if (household.values.cats === 'yes') {
     filters.push({
       key: 'cats',
       weight: CRITERIA.household.weight,
-      passes: (b) => (b.scores.cat_friendly ?? 0) >= 3 && b.scores.prey_drive_score !== 5,
+      passes: (b) => (b.scores.cat_friendly ?? 5) >= 3 && b.scores.prey_drive_score !== 5,
     })
   }
   if (household.values.smallPets === 'yes') {
-    filters.push({ key: 'smallPets', weight: 10, passes: (b) => (b.scores.prey_drive_score ?? 5) <= 3 })
+    filters.push({ key: 'smallPets', weight: 10, passes: (b) => (b.scores.prey_drive_score ?? 1) <= 3 })
   }
   if (softPrefs.values.colours.length > 0) {
     const colours = new Set<string>(softPrefs.values.colours)
-    filters.push({ key: 'colour', weight: 2, passes: (b) => b.colours.some((x) => colours.has(x)) })
+    filters.push({ key: 'colour', weight: 2, passes: (b) => b.colours.length === 0 || b.colours.some((x) => colours.has(x)) })
   }
   if (softPrefs.values.breedGroups.length > 0) {
     const groups = new Set<string>(softPrefs.values.breedGroups)
     filters.push({
       key: 'breedGroup',
       weight: 1,
-      passes: (b) => b.breed_group !== null && groups.has(b.breed_group.toLowerCase()),
+      passes: (b) => b.breed_group === null || groups.has(b.breed_group.toLowerCase()),
     })
   }
   return filters
@@ -182,16 +182,20 @@ export const matchScore = (breed: BreedCandidate, targets: Target[]): number => 
   return earned / totalWeight
 }
 
-/** Applies hard filters, relaxing the lowest-weight ones until at least `count` breeds pass, then ranks. */
-export const rankBreeds = (candidates: BreedCandidate[], criteria: CriteriaState, count = 3): RankedBreed[] => {
-  const filters = buildFilters(criteria).sort((a, b) => b.weight - a.weight)
-  let active = filters
+/** Applies hard filters, relaxing the lowest-weight ones until at least `min` breeds pass. */
+export const applyFilters = (candidates: BreedCandidate[], criteria: CriteriaState, min: number): BreedCandidate[] => {
+  let active = buildFilters(criteria).sort((a, b) => b.weight - a.weight)
   let pool = candidates.filter((b) => active.every((f) => f.passes(b)))
-  while (pool.length < count && active.length > 0) {
+  while (pool.length < min && active.length > 0) {
     active = active.slice(0, -1)
     pool = candidates.filter((b) => active.every((f) => f.passes(b)))
   }
+  return pool
+}
 
+/** Filters with relaxation, then ranks by closeness to targets plus a little search similarity. */
+export const rankBreeds = (candidates: BreedCandidate[], criteria: CriteriaState, count = 3): RankedBreed[] => {
+  const pool = applyFilters(candidates, criteria, count)
   const targets = buildTargets(criteria)
   return pool
     .map((b) => {
@@ -203,14 +207,11 @@ export const rankBreeds = (candidates: BreedCandidate[], criteria: CriteriaState
     .slice(0, count)
 }
 
-/** Breeds passing every hard filter, without the relaxation used for ranking. */
-export const countPassing = (candidates: BreedCandidate[], criteria: CriteriaState): MatchProgress => {
-  const filters = buildFilters(criteria)
-  return {
-    totalBreeds: candidates.length,
-    matchingBreeds: candidates.filter((b) => filters.every((f) => f.passes(b))).length,
-  }
-}
+/** Size of the pool recommendations are drawn from, using the same relaxation as ranking. */
+export const countPassing = (candidates: BreedCandidate[], criteria: CriteriaState, min = 3): MatchProgress => ({
+  totalBreeds: candidates.length,
+  matchingBreeds: applyFilters(candidates, criteria, min).length,
+})
 
 const CANDIDATE_CACHE_MS = 5 * 60 * 1000
 let candidateCache: { rows: BreedCandidate[]; loadedAt: number } | null = null

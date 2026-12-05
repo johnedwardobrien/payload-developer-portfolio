@@ -27,7 +27,6 @@ const CHAT_ENDPOINT = '/api/chat/new-dog-finder'
 const MAX_INPUT_LENGTH = 2000
 const MAX_TEXTAREA_HEIGHT = 200
 const DESKTOP_QUERY = '(min-width: 1024px)'
-const ASIDE_WIDTH = 494
 /** Minimum time the card shows the matching state before recommendations replace it. */
 const MIN_MATCHING_MS = 2200
 
@@ -278,25 +277,19 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
               key="match-profile"
               className="ndf-aside"
               aria-label="Live Match Profile"
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: ASIDE_WIDTH, opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
+              initial={{ opacity: 0, x: 48 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 48 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             >
-              <motion.div
-                className="ndf-aside-inner"
-                style={{ width: ASIDE_WIDTH }}
-                initial={{ x: 48 }}
-                animate={{ x: 0 }}
-                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              >
+              <div className="ndf-aside-inner" data-lenis-prevent>
                 <MatchProfileCard
                   phase={phase}
                   coverage={interviewState?.coverage ?? 0}
                   progress={progress}
                   recommendations={recommendations}
                 />
-              </motion.div>
+              </div>
             </motion.aside>
           )}
         </AnimatePresence>
