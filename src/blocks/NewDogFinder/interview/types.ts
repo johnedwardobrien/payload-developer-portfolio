@@ -105,6 +105,22 @@ export const interviewStateSchema = z.object({
 
 export type InterviewState = z.infer<typeof interviewStateSchema>
 
+/** Breeds in the database, and how many pass every hard filter from the answers so far. */
+export type MatchProgress = { totalBreeds: number; matchingBreeds: number }
+
+export type BreedImage = { url: string; width: number | null; height: number | null }
+
+export type BreedRecommendation = {
+  breedId: string
+  name: string
+  reason: string
+  matchPercent: number
+  sizeCategory: string | null
+  breedGroup: string | null
+  temperament: string[]
+  images: BreedImage[]
+}
+
 export const emptyValues: GroupValues = {
   livingSpace: { homeType: 'unknown', sizePreference: [] },
   allergies: { hasAllergies: 'unknown', wantsLowShedding: 'unknown' },

@@ -3,7 +3,7 @@ import { dogQuery } from '@/utilities/dogDb'
 import { embedQuery, toVectorLiteral } from '@/utilities/voyage'
 import { CRITERIA, type CriterionGroup } from './criteria'
 import { callStrict } from './model'
-import type { CriteriaState, InterviewState } from './types'
+import type { BreedImage, BreedRecommendation, CriteriaState, InterviewState, MatchProgress } from './types'
 
 export type BreedCandidate = {
   id: string
@@ -191,6 +191,42 @@ export const rankBreeds = (candidates: BreedCandidate[], criteria: CriteriaState
     .slice(0, count)
 }
 
+/** Breeds passing every hard filter, without the relaxation used for ranking. */
+export const countPassing = (candidates: BreedCandidate[], criteria: CriteriaState): MatchProgress => {
+  const filters = buildFilters(criteria)
+  return {
+    totalBreeds: candidates.length,
+    matchingBreeds: candidates.filter((b) => filters.every((f) => f.passes(b))).length,
+  }
+}
+
+const CANDIDATE_CACHE_MS = 5 * 60 * 1000
+let candidateCache: { rows: BreedCandidate[]; loadedAt: number } | null = null
+
+const loadUnrankedCandidates = async (): Promise<BreedCandidate[]> => {
+  if (candidateCache && Date.now() - candidateCache.loadedAt < CANDIDATE_CACHE_MS) return candidateCache.rows
+  const rows = await dogQuery<BreedCandidate>(CANDIDATES_SQL, [null])
+  candidateCache = { rows: rows.map((r) => ({ ...r, distance: null })), loadedAt: Date.now() }
+  return candidateCache.rows
+}
+
+export const countMatches = async (criteria: CriteriaState): Promise<MatchProgress> =>
+  countPassing(await loadUnrankedCandidates(), criteria)
+
+const IMAGES_SQL = `
+SELECT breed_id, url, width, height FROM breed_images
+WHERE breed_id = ANY($1)
+ORDER BY breed_id, position`
+
+const loadImages = async (breedIds: string[]): Promise<Map<string, BreedImage[]>> => {
+  const rows = await dogQuery<BreedImage & { breed_id: string }>(IMAGES_SQL, [breedIds])
+  const byBreed = new Map<string, BreedImage[]>()
+  for (const { breed_id, url, width, height } of rows) {
+    byBreed.set(breed_id, [...(byBreed.get(breed_id) ?? []), { url, width, height }])
+  }
+  return byBreed
+}
+
 const loadCandidates = async (searchSummary: string): Promise<BreedCandidate[]> => {
   let vector: string | null = null
   if (searchSummary) {
@@ -217,12 +253,20 @@ Write:
 - picks: one entry per breed, with a reason of one or two sentences tied to what the person said. Mention a trade-off if a breed misses something they asked for.
 Be warm and concise. Do not mention scores, numbers out of 5, or the matching engine.`
 
-export type Recommendation = { message: string; picks: { breedId: string; name: string }[] }
+export type Recommendation = {
+  message: string
+  picks: { breedId: string; name: string }[]
+  recommendations: BreedRecommendation[]
+}
 
 export const recommendBreeds = async (state: InterviewState): Promise<Recommendation> => {
   const ranked = rankBreeds(await loadCandidates(state.searchSummary), state.criteria)
   if (ranked.length === 0) {
-    return { message: "I couldn't find any breeds in my data that fit. Could you tell me a bit more?", picks: [] }
+    return {
+      message: "I couldn't find any breeds in my data that fit. Could you tell me a bit more?",
+      picks: [],
+      recommendations: [],
+    }
   }
 
   const ids = ranked.map((b) => b.id) as [string, ...string[]]
@@ -236,12 +280,27 @@ Their criteria: ${JSON.stringify(state.criteria)}
 Ranked breeds:
 ${ranked.map((b, i) => `${i + 1}. ${describeBreed(b)}`).join('\n')}`
 
-  const written = await callStrict(schema, 'write_recommendations', SYSTEM_PROMPT, user, 800)
+  const [written, images] = await Promise.all([
+    callStrict(schema, 'write_recommendations', SYSTEM_PROMPT, user, 800),
+    loadImages(ids),
+  ])
   const reasons = new Map(written.picks.map((p) => [p.breedId, p.reason.trim()]))
-  const lines = ranked.map((b, i) => `${i + 1}. ${b.name}: ${reasons.get(b.id) ?? 'A strong overall match for what you described.'}`)
 
   return {
-    message: [written.intro.trim(), lines.join('\n'), 'Tell me if anything has changed and I can adjust these.'].join('\n\n'),
+    message: [
+      written.intro.trim(),
+      'Your top three matches are in your Live Match Profile. Tell me if anything has changed and I can adjust them.',
+    ].join('\n\n'),
     picks: ranked.map((b) => ({ breedId: b.id, name: b.name })),
+    recommendations: ranked.map((b) => ({
+      breedId: b.id,
+      name: b.name,
+      reason: reasons.get(b.id) ?? 'A strong overall match for what you described.',
+      matchPercent: Math.round(b.match * 100),
+      sizeCategory: b.size_category,
+      breedGroup: b.breed_group,
+      temperament: b.temperament,
+      images: images.get(b.id) ?? [],
+    })),
   }
 }

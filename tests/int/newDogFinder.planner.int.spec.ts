@@ -8,8 +8,9 @@ import {
   planTurn,
   questionsFor,
   rankGroups,
+  remainingQuestions,
 } from '@/blocks/NewDogFinder/interview/planner'
-import { rankBreeds, type BreedCandidate } from '@/blocks/NewDogFinder/interview/recommend'
+import { countPassing, rankBreeds, type BreedCandidate } from '@/blocks/NewDogFinder/interview/recommend'
 import {
   createInitialState,
   emptyValues,
@@ -327,5 +328,42 @@ describe('rankBreeds', () => {
       criteria,
     )
     expect(ranked.map((b) => b.id).sort()).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('countPassing', () => {
+  it('counts breeds passing every hard filter, without relaxation', () => {
+    const criteria = fill({
+      livingSpace: { values: { homeType: 'apartment' } },
+      softPrefs: { values: { colours: ['red'] } },
+    })
+    const candidates = [
+      breed('a', { colours: ['red'] }),
+      breed('b'),
+      breed('c'),
+      breed('giant', { size_category: 'giant', colours: ['red'] }),
+    ]
+    expect(countPassing(candidates, criteria)).toEqual({ totalBreeds: 4, matchingBreeds: 1 })
+  })
+
+  it('counts every breed before any filter applies', () => {
+    expect(countPassing([breed('a'), breed('b')], createInitialState().criteria)).toEqual({
+      totalBreeds: 2,
+      matchingBreeds: 2,
+    })
+  })
+})
+
+describe('final question flag', () => {
+  it('is set when the question just asked uses the last of the budget', () => {
+    const { state, action } = planTurn(stateFrom(ALL_HARD))
+    expect(action.type).toBe('ask')
+    expect(remainingQuestions(state)).toBe(0)
+  })
+
+  it('is not set while questions remain', () => {
+    const { state, action } = planTurn(stateFrom({}))
+    expect(action.type).toBe('ask')
+    expect(remainingQuestions(state)).toBe(2)
   })
 })

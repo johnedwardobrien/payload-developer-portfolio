@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { extractCriteria, mergeCriteria } from '@/blocks/NewDogFinder/interview/extract'
-import { planTurn } from '@/blocks/NewDogFinder/interview/planner'
-import { recommendBreeds } from '@/blocks/NewDogFinder/interview/recommend'
+import { planTurn, remainingQuestions } from '@/blocks/NewDogFinder/interview/planner'
+import { countMatches, recommendBreeds } from '@/blocks/NewDogFinder/interview/recommend'
 import { pickQuestion } from '@/blocks/NewDogFinder/interview/respond'
 import { parseInterviewState } from '@/blocks/NewDogFinder/interview/types'
 
@@ -61,13 +61,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       searchSummary: extracted.searchSummary.trim().slice(0, 1000) || current.searchSummary,
     })
 
+    const progress = countMatches(state.criteria).catch((error) => {
+      console.error('NewDogFinder: match count failed', error)
+      return null
+    })
+
     if (action.type === 'ask') {
-      const response = await pickQuestion(state, action.group)
-      return NextResponse.json({ response, state }, { status: 200 })
+      const [response, matchProgress] = await Promise.all([pickQuestion(state, action.group), progress])
+      return NextResponse.json(
+        { response, state, progress: matchProgress, finalQuestion: remainingQuestions(state) === 0 },
+        { status: 200 },
+      )
     }
 
-    const { message, picks } = await recommendBreeds(state)
-    return NextResponse.json({ response: message, state: { ...state, recommendations: picks } }, { status: 200 })
+    const [{ message, picks, recommendations }, matchProgress] = await Promise.all([recommendBreeds(state), progress])
+    return NextResponse.json(
+      {
+        response: message,
+        state: { ...state, recommendations: picks },
+        progress: matchProgress,
+        finalQuestion: false,
+        recommendations,
+      },
+      { status: 200 },
+    )
   } catch (error) {
     console.error('NewDogFinder chat error:', error)
     return NextResponse.json({ error: 'Failed to get response from Claude' }, { status: 500 })
