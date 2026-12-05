@@ -4,9 +4,10 @@ import React from 'react'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { Pagination } from 'swiper/modules'
+import { Navigation, Pagination } from 'swiper/modules'
 import type { BreedRecommendation } from '../interview/types'
 import 'swiper/css'
+import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 
 const formatLabel = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1)
@@ -30,8 +31,10 @@ export const RecommendationList: React.FC<{ recommendations: BreedRecommendation
           {rec.images.length > 0 && (
             <Swiper
               className="ndf-rec-gallery"
-              modules={[Pagination]}
+              modules={[Pagination, Navigation]}
               pagination={{ clickable: true }}
+              navigation={{ enabled: false }}
+              breakpoints={{ 1024: { navigation: { enabled: true } } }}
               nested
             >
               {rec.images.map((image, j) => (
@@ -41,7 +44,7 @@ export const RecommendationList: React.FC<{ recommendations: BreedRecommendation
                       src={image.url}
                       alt={`${rec.name}, photo ${j + 1}`}
                       fill
-                      sizes="(min-width: 1024px) 360px, 92vw"
+                      sizes="(min-width: 1024px) 470px, 92vw"
                       className="object-cover"
                     />
                   </div>

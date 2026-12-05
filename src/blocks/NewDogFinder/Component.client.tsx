@@ -27,7 +27,7 @@ const CHAT_ENDPOINT = '/api/chat/new-dog-finder'
 const MAX_INPUT_LENGTH = 2000
 const MAX_TEXTAREA_HEIGHT = 200
 const DESKTOP_QUERY = '(min-width: 1024px)'
-const ASIDE_WIDTH = 380
+const ASIDE_WIDTH = 494
 /** Minimum time the card shows the matching state before recommendations replace it. */
 const MIN_MATCHING_MS = 2200
 
