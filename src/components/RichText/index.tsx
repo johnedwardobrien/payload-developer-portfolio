@@ -21,6 +21,7 @@ import type {
 import { BannerBlock } from '@/blocks/Banner/Component'
 import { CallToActionBlock } from '@/blocks/CallToAction/Component'
 import { cn } from '@/utilities/ui'
+import { CMSLink } from '@/components/Link'
 
 type NodeTypes =
   | DefaultNodeTypes
@@ -38,9 +39,27 @@ const internalDocToHref = ({ linkNode }: { linkNode: SerializedLinkNode }) => {
   return `/${slug}`
 }
 
-const jsxConverters: JSXConvertersFunction<NodeTypes> = ({ defaultConverters }) => ({
+type H1Link = React.ComponentProps<typeof CMSLink>
+
+const buildJsxConverters =
+  (h1Link?: H1Link): JSXConvertersFunction<NodeTypes> =>
+  ({ defaultConverters }) => ({
   ...defaultConverters,
   ...LinkJSXConverter({ internalDocToHref }),
+  heading: (args) => {
+    const { node, nodesToJSX } = args
+    if (h1Link && node.tag === 'h1') {
+      return (
+        <h1>
+          <CMSLink {...h1Link} appearance="inline" label={null} className="h1-link">
+            {nodesToJSX({ nodes: node.children })}
+          </CMSLink>
+        </h1>
+      )
+    }
+    const fallback = defaultConverters.heading
+    return typeof fallback === 'function' ? fallback(args) : null
+  },
   blocks: {
     banner: ({ node }) => <BannerBlock className="col-start-2 mb-4" {...node.fields} />,
     mediaBlock: ({ node }) => (
@@ -62,13 +81,14 @@ type Props = {
   data: DefaultTypedEditorState
   enableGutter?: boolean
   enableProse?: boolean
+  h1Link?: H1Link
 } & React.HTMLAttributes<HTMLDivElement>
 
 export default function RichText(props: Props) {
-  const { className, enableProse = true, enableGutter = true, ...rest } = props
+  const { className, enableProse = true, enableGutter = true, h1Link, ...rest } = props
   return (
     <ConvertRichText
-      converters={jsxConverters}
+      converters={buildJsxConverters(h1Link)}
       className={cn(
         'payload-richtext',
         {

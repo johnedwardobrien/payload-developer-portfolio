@@ -35,7 +35,11 @@ export const ContentBlock: React.FC<ContentBlockProps> = (props) => {
             return (
               <div key={index} className={`content-col`}>
                 {Icon && <Icon className={`icon ${parityClass}`} />}
-                {richText && <RichText data={richText} enableGutter={false} />}
+                {richText && <RichText
+                    data={richText}
+                    enableGutter={false}
+                    h1Link={enableLink && link ? { ...link, prefetch: true } : undefined}
+                  />}
                 {enableLink && (
                   <CMSLink {...link} prefetch={true}>
                     <FaArrowRight />

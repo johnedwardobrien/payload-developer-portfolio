@@ -105,8 +105,8 @@
 
 .content-cont {
 	padding-top: 16%;
-	background-color: var(--color-pl-softblue);
-	color: white;
+	background-color: #D6E4F0;
+	color: #000;
 	min-height: 100svh;
 	height: 100%;
 }
@@ -127,11 +127,23 @@
 }
 
 .content-cont .prose {
-	color: white;
+	color: #000;
 	font-family: var(--zs-font-body);
 	font-size: min(5vw, 1.2rem);
+	font-weight: 450;
 	margin: 1rem 0;
 	text-align: left;
+	--tw-prose-body: #000;
+	--tw-prose-bold: #000;
+	--tw-prose-headings: #000;
+	--tw-prose-links: #000;
+	--tw-prose-bullets: #000;
+	--tw-prose-counters: #000;
+}
+
+.content-cont .prose :is(strong, b) {
+	color: #000;
+	font-weight: 700;
 }
 
 .content-cont .prose :is(h1, h2, h3, p) {
@@ -140,17 +152,30 @@
 
 .content-cont .prose a {
 	font-family: var(--gsc-font-header);
-	color: white;
+	color: #000;
 }
 
 .content-cont .content-col h1 {
 	font-family: var(--gsc-font-header);
-	color: white !important;
+	color: #000 !important;
+}
+
+.content-cont .content-col h1 a.h1-link {
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-decoration: underline;
+	text-decoration-color: transparent;
+	transition: text-decoration-color .25s ease-in-out;
+}
+
+.content-cont .content-col h1 a.h1-link:hover {
+	text-decoration-color: currentColor;
 }
 
 .content-cont .content-col h2 {
 	font-family: var(--gsc-font-header);
-	color: white !important;
+	color: #000 !important;
 	text-align: left;
 	font-size: min(4vw, 1.2rem);
 	font-weight: 400;
@@ -160,7 +185,7 @@
 
 .content-cont .content-col h3 {
 	font-family: var(--zs-font-body);
-	color: white !important;
+	color: #000 !important;
 	text-align: left;
 	font-size: min(6vw, 2rem);
 	font-weight: 600;
@@ -180,8 +205,8 @@
 	position: relative;
 	overflow: hidden;
 	overflow: clip;
-	color: white;
-	box-shadow: 0 0 0 1px white inset;
+	color: #000;
+	box-shadow: 0 0 0 1px #000 inset;
 	background-color: transparent;
 	font-size: 1.3rem;
 	line-height: 18px;
@@ -201,8 +226,8 @@
 }
 
 .content-cont .content-col > a:hover {
-	background-color: white;
-	color: var(--color-pl-gunmetal);
+	background-color: #000;
+	color: #fff;
 }
 
 .content-cont .content-col > a svg {
