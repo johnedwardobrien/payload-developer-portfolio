@@ -1,58 +1,46 @@
 import { CRITERIA, CRITERION_GROUPS, type CriterionGroup } from './criteria'
+import { groupCredit, hasStatedWeightedField } from './fields'
 import type { CriteriaState, CriterionAnswer, InterviewState } from './types'
 
-export const COVERAGE_TARGET = 80
 export const MAX_QUESTIONS = 3
 
-const STATUS_CREDIT: Record<CriterionAnswer['status'], number> = { stated: 1, implied: 0.5, unknown: 0 }
 const IMPORTANCE_MULTIPLIER: Record<CriterionAnswer['importance'], number> = { high: 1.5, normal: 1, low: 0.6 }
 
 const HARD_GROUPS = CRITERION_GROUPS.filter((g) => CRITERIA[g].tier === 'hard')
 const STRONG_GROUPS = CRITERION_GROUPS.filter((g) => CRITERIA[g].tier === 'strong')
 
-export const credit = (answer: CriterionAnswer): number => STATUS_CREDIT[answer.status]
-
-/** Weighted coverage, 0-100, rounded to one decimal place. */
+/** Weighted partial-credit coverage, 0-100, rounded to two decimal places. */
 export const computeCoverage = (criteria: CriteriaState): number => {
-  const total = CRITERION_GROUPS.reduce((sum, g) => sum + CRITERIA[g].weight * credit(criteria[g]), 0)
-  return Math.round(total * 10) / 10
+  const total = CRITERION_GROUPS.reduce((sum, g) => sum + CRITERIA[g].weight * groupCredit(g, criteria[g]), 0)
+  return Math.round(total * 100) / 100
 }
 
-/** Question thresholds: how many follow-ups a given coverage calls for. */
+/** Question bands: how many follow-ups a given coverage calls for. */
 export const questionsFor = (coverage: number): number => {
-  if (coverage >= 75) return 0
-  if (coverage >= 55) return 1
-  if (coverage >= 35) return 2
+  if (coverage >= 95) return 0
+  if (coverage >= 70) return 1
+  if (coverage >= 60) return 2
   return 3
 }
 
-const strongPreferenceKnown = (state: InterviewState): boolean =>
-  STRONG_GROUPS.some((g) => state.criteria[g].status !== 'unknown')
+const strongPreferenceStated = (state: InterviewState): boolean =>
+  STRONG_GROUPS.some((g) => hasStatedWeightedField(g, state.criteria[g]))
 
-const strongPreferenceAsked = (state: InterviewState): boolean =>
-  state.asked.some((a) => a.tier === 'strong')
+/** Short circuit to zero questions: every hard filter fully stated, plus one stated strong and one stated soft preference. */
+export const canSkipQuestions = (state: InterviewState): boolean =>
+  HARD_GROUPS.every((g) => state.criteria[g].status === 'stated') &&
+  strongPreferenceStated(state) &&
+  hasStatedWeightedField('softPrefs', state.criteria.softPrefs)
 
-const allHardFiltersKnown = (state: InterviewState): boolean =>
-  HARD_GROUPS.every((g) => state.criteria[g].status !== 'unknown')
+const allowedQuestions = (state: InterviewState): number =>
+  canSkipQuestions(state) ? 0 : questionsFor(state.coverage)
 
-/** Below the 80% target, at least one strong preference should be asked or answered. */
-const strongPreferenceRuleActive = (state: InterviewState): boolean =>
-  state.coverage < COVERAGE_TARGET && !strongPreferenceKnown(state) && !strongPreferenceAsked(state)
-
-/** 75-79% with no strong preference known: the thresholds say 0, but one strong question closes the gap to 80. */
-const needsStrongTopUp = (state: InterviewState): boolean =>
-  state.coverage >= 75 && strongPreferenceRuleActive(state)
-
-const allowedByThreshold = (state: InterviewState): number =>
-  questionsFor(state.coverage) || (needsStrongTopUp(state) ? 1 : 0)
-
-export const initialBudget = (state: InterviewState): number =>
-  Math.min(MAX_QUESTIONS, allowedByThreshold(state))
+export const initialBudget = (state: InterviewState): number => Math.min(MAX_QUESTIONS, allowedQuestions(state))
 
 export const remainingQuestions = (state: InterviewState): number => {
   if (state.questionBudget === null) return 0
   const left = Math.min(state.questionBudget, MAX_QUESTIONS) - state.asked.length
-  return Math.max(0, Math.min(left, allowedByThreshold(state)))
+  return Math.max(0, Math.min(left, allowedQuestions(state)))
 }
 
 export type RankedGroup = { group: CriterionGroup; gain: number }
@@ -60,29 +48,42 @@ export type RankedGroup = { group: CriterionGroup; gain: number }
 /** Unasked, not fully covered groups, highest expected coverage gain first. */
 export const rankGroups = (state: InterviewState): RankedGroup[] => {
   const asked = new Set(state.asked.map((a) => a.group))
-  return CRITERION_GROUPS.filter((g) => !asked.has(g) && credit(state.criteria[g]) < 1)
-    .map((group) => {
-      const answer = state.criteria[group]
-      const gain = CRITERIA[group].weight * (1 - credit(answer)) * IMPORTANCE_MULTIPLIER[answer.importance]
+  return CRITERION_GROUPS.map((group) => ({ group, credit: groupCredit(group, state.criteria[group]) }))
+    .filter(({ group, credit }) => !asked.has(group) && credit < 1)
+    .map(({ group, credit }) => {
+      const gain = CRITERIA[group].weight * (1 - credit) * IMPORTANCE_MULTIPLIER[state.criteria[group].importance]
       return { group, gain: Math.round(gain * 100) / 100 }
     })
     .sort((a, b) => b.gain - a.gain || CRITERIA[b.group].weight - CRITERIA[a.group].weight)
+}
+
+/** No strong preference stated or asked yet, so one question slot is held for it. */
+const strongRuleActive = (state: InterviewState): boolean =>
+  !strongPreferenceStated(state) && !state.asked.some((a) => a.tier === 'strong')
+
+const softEligible = (state: InterviewState): boolean => {
+  const soft = state.criteria.softPrefs
+  return soft.status !== 'stated' && soft.importance !== 'low' && !state.asked.some((a) => a.group === 'softPrefs')
 }
 
 export const chooseNextGroup = (state: InterviewState): CriterionGroup | null => {
   const ranked = rankGroups(state)
   if (ranked.length === 0) return null
 
-  const remaining = remainingQuestions(state)
-  const forceStrong =
-    needsStrongTopUp(state) ||
-    (strongPreferenceRuleActive(state) &&
-      remaining === 1 &&
-      ((state.questionBudget ?? 0) >= 2 || allHardFiltersKnown(state)))
+  const unknownHard = ranked.find(
+    (r) => CRITERIA[r.group].tier === 'hard' && state.criteria[r.group].status === 'unknown',
+  )
+  if (unknownHard) return unknownHard.group
 
-  if (forceStrong) {
-    const strong = ranked.find((r) => CRITERIA[r.group].tier === 'strong')
-    if (strong) return strong.group
+  const bestStrong = ranked.find((r) => CRITERIA[r.group].tier === 'strong')?.group
+  const reserved: CriterionGroup[] = []
+  if (strongRuleActive(state) && bestStrong) reserved.push(bestStrong)
+  if (softEligible(state)) reserved.push('softPrefs')
+
+  const remaining = remainingQuestions(state)
+  if (remaining <= reserved.length) {
+    if (state.questionBudget === 1 && reserved.length === 2) return reserved[0]!
+    return reserved[reserved.length - remaining]!
   }
   return ranked[0]!.group
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { dogQuery } from '@/utilities/dogDb'
-import { CRITERIA, type CriterionGroup } from './criteria'
+import { CRITERIA, FIELD_LABELS, type CriterionGroup } from './criteria'
+import { missingFields } from './fields'
 import { callStrict } from './model'
 import type { InterviewState } from './types'
 
@@ -31,7 +32,7 @@ const writeQuestionSchema = z.object({
 const SYSTEM_PROMPT = `You are NewDogFinder, a friendly assistant interviewing someone to recommend a dog breed.
 Write the next chat message:
 - Start with one short sentence that reflects what you just learned, in plain words. Do not list everything back.
-- Then ask exactly one question about the target topic. You may fold in a closely related unknown from the same topic if it reads naturally.
+- Then ask exactly one question about the target topic, focused on the missing details listed. You may fold in a second missing detail from the same topic if it reads naturally.
 - Keep it under 60 words. No lists, no breed suggestions yet, no mention of scores, coverage or criteria.
 - Use the example questions only as inspiration for wording.`
 
@@ -44,8 +45,15 @@ export const writeQuestion = async (
   const examples = await loadExamplePrompts()
   const exampleLines = definition.promptKeys.flatMap((key) => examples.get(key) ?? []).slice(0, 6)
   const questionsLeft = (state.questionBudget ?? 0) - state.asked.length
+  const missing = missingFields(group, state.criteria[group]).map((field) => FIELD_LABELS[field] ?? field)
+  const focus =
+    group === 'softPrefs'
+      ? 'Ask about the one missing preference below that seems most relevant to what we know about them.'
+      : 'Ask about the missing details below, starting with the first. Do not re-ask details they already gave.'
 
   const user = `Target topic: ${definition.label}. ${definition.description}
+Missing details, most important first: ${missing.length ? missing.join('; ') : '(none)'}
+${focus}
 Example questions:
 ${exampleLines.length ? exampleLines.map((q) => `- ${q}`).join('\n') : '- (none)'}
 

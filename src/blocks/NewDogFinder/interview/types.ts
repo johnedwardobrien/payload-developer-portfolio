@@ -66,13 +66,16 @@ const answerSchema = <G extends CriterionGroup>(group: G) =>
     importance: z.enum(IMPORTANCE),
     evidence: z.string(),
     values: groupValueSchemas[group],
+    statedFields: z.array(z.string()).max(10),
   })
 
 export type CriterionAnswer<G extends CriterionGroup = CriterionGroup> = {
+  /** Derived from field values and statedFields: stated only when every weighted field was said directly. */
   status: (typeof STATUSES)[number]
   importance: (typeof IMPORTANCE)[number]
   evidence: string
   values: GroupValues[G]
+  statedFields: string[]
 }
 
 export type CriteriaState = { [G in CriterionGroup]: CriterionAnswer<G> }
@@ -86,7 +89,7 @@ const criteriaStateSchema = z.object(
 const tierSchema = z.enum(['hard', 'strong', 'soft'])
 
 export const interviewStateSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   stage: z.enum(['opening', 'questioning', 'complete']),
   criteria: criteriaStateSchema,
   coverage: z.number().min(0).max(100),
@@ -114,12 +117,18 @@ export const emptyValues: GroupValues = {
 }
 
 export const createInitialState = (): InterviewState => ({
-  version: 1,
+  version: 2,
   stage: 'opening',
   criteria: Object.fromEntries(
     CRITERION_GROUPS.map((g) => [
       g,
-      { status: 'unknown', importance: 'normal', evidence: '', values: structuredClone(emptyValues[g]) },
+      {
+        status: 'unknown',
+        importance: 'normal',
+        evidence: '',
+        values: structuredClone(emptyValues[g]),
+        statedFields: [] as string[],
+      },
     ]),
   ) as CriteriaState,
   coverage: 0,

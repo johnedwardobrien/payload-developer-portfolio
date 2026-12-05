@@ -103,3 +103,41 @@ export const ACTIVITY_LEVELS = ['unknown', 'very_low', 'low', 'moderate', 'high'
 export const HOURS_ALONE = ['unknown', 'under_2', '2_to_4', '4_to_8', 'over_8'] as const
 export const AFFECTION = ['unknown', 'independent', 'balanced', 'cuddly'] as const
 export const WITH_STRANGERS = ['unknown', 'guardian', 'balanced', 'friendly'] as const
+
+/**
+ * Share of each group's coverage carried by each field; weights sum to 1 per group.
+ * Weight-0 fields still filter and score breeds but don't count toward coverage.
+ */
+export const FIELD_WEIGHTS: Record<CriterionGroup, Record<string, number>> = {
+  livingSpace: { homeType: 1, sizePreference: 0 },
+  allergies: { hasAllergies: 1, wantsLowShedding: 0 },
+  household: { youngKids: 0.2, olderKids: 0.2, cats: 0.2, otherDogs: 0.2, smallPets: 0.2 },
+  activity: { level: 1 },
+  barking: { tolerance: 1 },
+  trainability: { firstTimeOwner: 0.6, wantsEasyToTrain: 0.4 },
+  careAndAlone: { hoursAlone: 0.6, groomingTolerance: 0.4 },
+  softPrefs: { colours: 0.4, breedGroups: 0.2, longLifeImportant: 0.2, affection: 0.1, withStrangers: 0.1 },
+}
+
+export const FIELD_LABELS: Record<string, string> = {
+  homeType: 'type of home and yard',
+  sizePreference: 'preferred dog size',
+  hasAllergies: 'dog allergies in the household',
+  wantsLowShedding: 'wanting a low-shedding coat',
+  youngKids: 'young children (under about 8)',
+  olderKids: 'older children',
+  cats: 'cats at home',
+  otherDogs: 'other dogs at home',
+  smallPets: 'small pets such as rabbits or birds',
+  level: 'daily activity level',
+  tolerance: 'tolerance for barking',
+  firstTimeOwner: 'previous dog experience',
+  wantsEasyToTrain: 'how easy to train the dog needs to be',
+  hoursAlone: 'hours the dog would be alone on a typical day',
+  groomingTolerance: 'grooming effort they accept',
+  colours: 'coat colour',
+  breedGroups: 'breed type or group',
+  longLifeImportant: 'whether a long life span matters',
+  affection: 'cuddly versus independent',
+  withStrangers: 'friendly with strangers versus watchful',
+}
