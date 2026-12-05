@@ -29,10 +29,11 @@ export const CRITERIA: Record<CriterionGroup, CriterionDefinition> = {
   livingSpace: {
     label: 'Living space',
     tier: 'hard',
-    weight: 20,
+    weight: 25,
     columns: ['breeds.size_category', 'breed_enrichment.apartment_friendly', 'adaptability'],
     promptKeys: ['apartment_friendly', 'size_category', 'adaptability'],
-    description: 'Home type (apartment, house with or without a yard, rural) and any size preference.',
+    description:
+      'Preferred dog size (toy, small, medium, large, giant), which matters most, plus home type (apartment, house with or without a yard, rural).',
   },
   allergies: {
     label: 'Allergies and shedding',
@@ -109,7 +110,7 @@ export const WITH_STRANGERS = ['unknown', 'guardian', 'balanced', 'friendly'] as
  * Weight-0 fields still filter and score breeds but don't count toward coverage.
  */
 export const FIELD_WEIGHTS: Record<CriterionGroup, Record<string, number>> = {
-  livingSpace: { homeType: 1, sizePreference: 0 },
+  livingSpace: { homeType: 0.4, sizePreference: 0.6 },
   allergies: { hasAllergies: 1, wantsLowShedding: 0 },
   household: { youngKids: 0.2, olderKids: 0.2, cats: 0.2, otherDogs: 0.2, smallPets: 0.2 },
   activity: { level: 1 },
@@ -124,6 +125,7 @@ export type StoredPrompt = { criterionKey: string; position: number }
 /** The interview_prompts row used as the reference question when a weighted field is missing. */
 export const FIELD_PROMPTS: Record<string, StoredPrompt> = {
   homeType: { criterionKey: 'apartment_friendly', position: 1 },
+  sizePreference: { criterionKey: 'size_category', position: 1 },
   hasAllergies: { criterionKey: 'hypoallergenic', position: 1 },
   youngKids: { criterionKey: 'child_friendly', position: 1 },
   olderKids: { criterionKey: 'child_friendly', position: 1 },

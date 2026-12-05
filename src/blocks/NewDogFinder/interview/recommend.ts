@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { dogQuery } from '@/utilities/dogDb'
 import { embedQuery, toVectorLiteral } from '@/utilities/voyage'
-import { CRITERIA, type CriterionGroup } from './criteria'
+import { CRITERIA, SIZE_CATEGORIES, type CriterionGroup } from './criteria'
 import { callStrict } from './model'
 import type { BreedImage, BreedRecommendation, CriteriaState, InterviewState, MatchProgress } from './types'
 
@@ -52,7 +52,7 @@ export const buildFilters = (c: CriteriaState): HardFilter[] => {
   }
   if (livingSpace.values.sizePreference.length > 0) {
     const sizes = new Set<string>(livingSpace.values.sizePreference)
-    filters.push({ key: 'size', weight: 10, passes: (b) => b.size_category !== null && sizes.has(b.size_category) })
+    filters.push({ key: 'size', weight: 30, passes: (b) => b.size_category !== null && sizes.has(b.size_category) })
   }
   if (allergies.values.hasAllergies === 'yes' || allergies.values.wantsLowShedding === 'yes') {
     filters.push({
@@ -103,6 +103,18 @@ export const buildTargets = (c: CriteriaState): Target[] => {
 
   if (c.livingSpace.values.homeType === 'apartment' || c.livingSpace.values.homeType === 'house_no_yard') {
     t.push({ group: 'livingSpace', value: scale('adaptability'), target: 5, weight: 5 })
+  }
+  const preferredSizes = c.livingSpace.values.sizePreference.map((s) => SIZE_CATEGORIES.indexOf(s))
+  if (preferredSizes.length > 0) {
+    t.push({
+      group: 'livingSpace',
+      value: (b) => {
+        const i = SIZE_CATEGORIES.indexOf(b.size_category as (typeof SIZE_CATEGORIES)[number])
+        return i < 0 ? undefined : 5 - Math.min(...preferredSizes.map((p) => Math.abs(p - i)))
+      },
+      target: 5,
+      weight: 12,
+    })
   }
   if (c.allergies.values.hasAllergies === 'yes' || c.allergies.values.wantsLowShedding === 'yes') {
     t.push({ group: 'allergies', value: scale('shedding_level'), target: 1, weight: 15 })
