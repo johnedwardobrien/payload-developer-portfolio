@@ -5,6 +5,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/utilities/ui'
 import { IoMdSend } from 'react-icons/io'
 import { motion } from 'framer-motion'
+import { WELCOME_MESSAGE } from './welcome'
+import type { InterviewState } from './interview/types'
 
 type Message = {
   id: string
@@ -23,12 +25,20 @@ const CHAT_ENDPOINT = '/api/chat/new-dog-finder'
 const MAX_INPUT_LENGTH = 2000
 const MAX_TEXTAREA_HEIGHT = 200
 
+const createWelcomeMessage = (): Message => ({
+  id: 'welcome',
+  text: WELCOME_MESSAGE,
+  role: 'assistant',
+  timestamp: new Date(),
+})
+
 export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
   title,
   helpText,
   placeholders,
 }) => {
-  const [messages, setMessages] = useState<Message[]>([])
+  const [messages, setMessages] = useState<Message[]>(() => [createWelcomeMessage()])
+  const [interviewState, setInterviewState] = useState<InterviewState | null>(null)
   const [inputValue, setInputValue] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,8 +48,8 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
   const heading = title || 'NewDogFinder'
   const placeholder =
     (placeholders as { textInput?: string | null }[] | null | undefined)?.find((p) => p?.textInput)
-      ?.textInput ?? 'Ask about dog breeds...'
-  const hasMessages = messages.length > 0
+      ?.textInput ?? 'Type your answer...'
+  const hasUserMessages = messages.some((m) => m.role === 'user')
   const canSubmit = inputValue.trim().length > 0 && !isLoading
 
   useEffect(() => {
@@ -53,10 +63,10 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
   }, [])
 
   useEffect(() => {
-    if (hasMessages) {
+    if (hasUserMessages) {
       chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [messages, isLoading, hasMessages])
+  }, [messages, isLoading, hasUserMessages])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -76,7 +86,8 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
       role: 'user',
       timestamp: new Date(),
     }
-    setMessages((prev) => [...prev, userMessage])
+    const nextMessages = [...messages, userMessage]
+    setMessages(nextMessages)
     setInputValue('')
     setIsLoading(true)
     setError(null)
@@ -88,7 +99,8 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          message: trimmedValue,
+          messages: nextMessages.map(({ role, text }) => ({ role, text })),
+          state: interviewState,
         }),
       })
 
@@ -97,6 +109,10 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
       }
 
       const data = await response.json()
+
+      if (data.state) {
+        setInterviewState(data.state)
+      }
 
       if (data.response) {
         const assistantMessage: Message = {
@@ -116,87 +132,77 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
     }
   }
 
-  const inputForm = (
-    <div className="ndf-input-wrap">
-      {error && <p className="ndf-error">{error}</p>}
-      <form onSubmit={handleSubmit} className="ndf-input">
-        <Textarea
-          ref={textareaRef}
-          value={inputValue}
-          onChange={(e) => {
-            setInputValue(e.target.value)
-            setError(null)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              handleSubmit(e as unknown as React.FormEvent)
-            }
-          }}
-          placeholder={placeholder}
-          maxLength={MAX_INPUT_LENGTH}
-          rows={1}
-          className="ndf-textarea border-0"
-          aria-label="Message NewDogFinder"
-        />
-        <button
-          type="submit"
-          className="ndf-send"
-          disabled={!canSubmit}
-          aria-label="Send message"
-        >
-          <IoMdSend />
-        </button>
-      </form>
-      <p className="ndf-disclaimer">Claude can make mistakes. Check important details.</p>
-    </div>
-  )
-
   return (
     <div className="new-dog-finder">
       <header className="ndf-header">
         <span className="ndf-header-title">{heading}</span>
       </header>
 
-      {hasMessages ? (
-        <>
-          <div className="ndf-messages" data-lenis-prevent>
-            <div className="ndf-messages-inner">
-              {messages.map((message) => (
-                <motion.div
-                  key={message.id}
-                  className={cn(
-                    'ndf-message',
-                    message.role === 'user' ? 'ndf-message-user' : 'ndf-message-assistant',
-                  )}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <p>{message.text}</p>
-                </motion.div>
-              ))}
-              {isLoading && (
-                <div className="ndf-thinking" aria-label="Claude is thinking">
-                  <span />
-                  <span />
-                  <span />
-                </div>
+      <div className="ndf-messages" data-lenis-prevent>
+        <div className="ndf-messages-inner">
+          {helpText && <p className="ndf-empty-help">{helpText}</p>}
+          {messages.map((message) => (
+            <motion.div
+              key={message.id}
+              className={cn(
+                'ndf-message',
+                message.role === 'user' ? 'ndf-message-user' : 'ndf-message-assistant',
               )}
-              <div ref={chatEndRef} />
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              {message.text.split('\n\n').map((paragraph, i) => (
+                <p key={i} className="whitespace-pre-line">
+                  {paragraph}
+                </p>
+              ))}
+            </motion.div>
+          ))}
+          {isLoading && (
+            <div className="ndf-thinking" aria-label="Claude is thinking">
+              <span />
+              <span />
+              <span />
             </div>
-          </div>
-          {inputForm}
-        </>
-      ) : (
-        <div className="ndf-empty">
-          <div className="ndf-empty-inner">
-            <h1 className="ndf-empty-title">{heading}</h1>
-            {helpText && <p className="ndf-empty-help">{helpText}</p>}
-            {inputForm}
-          </div>
+          )}
+          <div ref={chatEndRef} />
         </div>
-      )}
+      </div>
+
+      <div className="ndf-input-wrap">
+        {error && <p className="ndf-error">{error}</p>}
+        <form onSubmit={handleSubmit} className="ndf-input">
+          <Textarea
+            ref={textareaRef}
+            value={inputValue}
+            onChange={(e) => {
+              setInputValue(e.target.value)
+              setError(null)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                handleSubmit(e as unknown as React.FormEvent)
+              }
+            }}
+            placeholder={placeholder}
+            maxLength={MAX_INPUT_LENGTH}
+            rows={1}
+            className="ndf-textarea border-0"
+            aria-label="Message NewDogFinder"
+          />
+          <button
+            type="submit"
+            className="ndf-send"
+            disabled={!canSubmit}
+            aria-label="Send message"
+          >
+            <IoMdSend />
+          </button>
+        </form>
+        <p className="ndf-disclaimer">Claude can make mistakes. Check important details.</p>
+      </div>
     </div>
   )
 }

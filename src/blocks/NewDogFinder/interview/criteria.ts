@@ -1,0 +1,105 @@
+export const CRITERION_GROUPS = [
+  'livingSpace',
+  'allergies',
+  'household',
+  'activity',
+  'barking',
+  'trainability',
+  'careAndAlone',
+  'softPrefs',
+] as const
+
+export type CriterionGroup = (typeof CRITERION_GROUPS)[number]
+
+export type Tier = 'hard' | 'strong' | 'soft'
+
+export type CriterionDefinition = {
+  label: string
+  tier: Tier
+  weight: number
+  /** dog-api-etl columns the answer filters or scores on. */
+  columns: string[]
+  /** interview_criteria keys whose example prompts can be used for this group. */
+  promptKeys: string[]
+  /** What the group covers, for the extraction and question prompts. */
+  description: string
+}
+
+export const CRITERIA: Record<CriterionGroup, CriterionDefinition> = {
+  livingSpace: {
+    label: 'Living space',
+    tier: 'hard',
+    weight: 20,
+    columns: ['breeds.size_category', 'breed_enrichment.apartment_friendly', 'adaptability'],
+    promptKeys: ['apartment_friendly', 'size_category', 'adaptability'],
+    description: 'Home type (apartment, house with or without a yard, rural) and any size preference.',
+  },
+  allergies: {
+    label: 'Allergies and shedding',
+    tier: 'hard',
+    weight: 15,
+    columns: ['breeds.hypoallergenic', 'shedding_level'],
+    promptKeys: ['hypoallergenic', 'shedding_level'],
+    description: 'Whether anyone has dog allergies, and whether a low-shedding coat is wanted.',
+  },
+  household: {
+    label: 'Household',
+    tier: 'hard',
+    weight: 20,
+    columns: ['child_friendly', 'cat_friendly', 'dog_friendly', 'good_with_other_dogs_score', 'prey_drive_score'],
+    promptKeys: ['child_friendly', 'cat_friendly', 'dog_friendly', 'prey_drive_score'],
+    description: 'Who lives in the home: young or older kids, cats, other dogs, small pets.',
+  },
+  activity: {
+    label: 'Activity level',
+    tier: 'hard',
+    weight: 20,
+    columns: ['energy_level', 'breeds.daily_exercise_minutes_min', 'breeds.daily_exercise_minutes_max'],
+    promptKeys: ['energy_level', 'daily_exercise_minutes'],
+    description: 'How much daily exercise the household can give, from couch companion to working drive.',
+  },
+  barking: {
+    label: 'Barking',
+    tier: 'strong',
+    weight: 7,
+    columns: ['barking_score', 'vocalisation'],
+    promptKeys: ['barking_score', 'vocalisation'],
+    description: 'How much barking the user can tolerate (neighbours, thin walls, light sleepers).',
+  },
+  trainability: {
+    label: 'Trainability and experience',
+    tier: 'strong',
+    weight: 8,
+    columns: ['bidability_score', 'intelligence'],
+    promptKeys: ['bidability_score', 'intelligence'],
+    description: 'Whether this is a first-time owner and how easy to train the dog needs to be.',
+  },
+  careAndAlone: {
+    label: 'Grooming and time alone',
+    tier: 'strong',
+    weight: 5,
+    columns: ['grooming', 'social_needs'],
+    promptKeys: ['grooming', 'social_needs'],
+    description: 'Grooming effort the user accepts and how many hours the dog would be alone on a typical day.',
+  },
+  softPrefs: {
+    label: 'Other preferences',
+    tier: 'soft',
+    weight: 5,
+    columns: ['breed_primary_colours.primary_colour_id', 'breeds.breed_group', 'breeds.life_span_max', 'affection_level', 'stranger_friendly'],
+    promptKeys: ['primary_colour', 'breed_group', 'life_span', 'affection_level', 'stranger_friendly'],
+    description: 'Coat colour, breed type or group, long life span, cuddly versus independent, friendly versus guarding.',
+  },
+}
+
+export const SIZE_CATEGORIES = ['toy', 'small', 'medium', 'large', 'giant'] as const
+export const PRIMARY_COLOURS = ['black', 'white', 'brown', 'red', 'gold', 'cream', 'grey', 'blue', 'tan'] as const
+export const BREED_GROUPS = ['herding', 'hound', 'mixed', 'non-sporting', 'sporting', 'terrier', 'toy', 'working'] as const
+
+export const HOME_TYPES = ['unknown', 'apartment', 'house_no_yard', 'house_yard', 'rural'] as const
+export const TRI_STATE = ['unknown', 'yes', 'no'] as const
+export const LEVELS = ['unknown', 'low', 'medium', 'high'] as const
+export const ACTIVITY_LEVELS = ['unknown', 'very_low', 'low', 'moderate', 'high', 'very_high'] as const
+export const HOURS_ALONE = ['unknown', 'under_2', '2_to_4', '4_to_8', 'over_8'] as const
+export const AFFECTION = ['unknown', 'independent', 'balanced', 'cuddly'] as const
+export const WITH_STRANGERS = ['unknown', 'guardian', 'balanced', 'friendly'] as const

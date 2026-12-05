@@ -1,47 +1,73 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { ChatAnthropic } from '@langchain/anthropic'
-import { HumanMessage, SystemMessage } from '@langchain/core/messages'
+import { extractCriteria, mergeCriteria } from '@/blocks/NewDogFinder/interview/extract'
+import { planTurn } from '@/blocks/NewDogFinder/interview/planner'
+import { recommendBreeds } from '@/blocks/NewDogFinder/interview/recommend'
+import { writeQuestion } from '@/blocks/NewDogFinder/interview/respond'
+import { parseInterviewState } from '@/blocks/NewDogFinder/interview/types'
 
-const SYSTEM_PROMPT = `You are NewDogFinder, a friendly and knowledgeable assistant that helps people find the right dog breed.
-Answer questions about dog breeds, temperament, size, energy, grooming, health, and suitability for different lifestyles.
-Be concise and practical. If a question is unrelated to dogs, politely steer the conversation back to finding a dog.`
+const MAX_MESSAGES = 30
+const MAX_MESSAGE_LENGTH = 2000
+
+type ChatMessage = { role: 'user' | 'assistant'; text: string }
+
+const parseMessages = (value: unknown): ChatMessage[] | null => {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_MESSAGES) return null
+
+  const messages: ChatMessage[] = []
+  for (const item of value) {
+    const role = item?.role
+    const text = typeof item?.text === 'string' ? item.text.trim() : ''
+    if ((role !== 'user' && role !== 'assistant') || !text || text.length > MAX_MESSAGE_LENGTH) {
+      return null
+    }
+    messages.push({ role, text })
+  }
+  return messages
+}
 
 /**
  * NewDogFinder Chat API Route - POST endpoint
  *
- * Single-turn Claude response. Requires: message
+ * One interview turn: parse the latest answer into criteria, update coverage, then either ask
+ * the next ranked question or return 3 ranked breeds. Requires: messages (ending with a user message). Optional: state
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const apiKey = process.env.ANTHROPIC_API_KEY
-  const model = process.env.ANTHROPIC_MODEL
-
-  if (!apiKey || !model) {
-    return NextResponse.json(
-      { error: 'Server is missing ANTHROPIC_API_KEY or ANTHROPIC_MODEL' },
-      { status: 500 },
-    )
+  const missing = ['ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'DATABASE_URL', 'VOYAGE_API_KEY'].filter(
+    (key) => !process.env[key],
+  )
+  if (missing.length > 0) {
+    return NextResponse.json({ error: `Server is missing ${missing.join(', ')}` }, { status: 500 })
   }
 
   const body = await request.json().catch(() => null)
-  const message = typeof body?.message === 'string' ? body.message.trim() : ''
+  const messages = parseMessages(body?.messages)
 
-  if (!message) {
-    return NextResponse.json({ error: 'Missing required parameter: message' }, { status: 400 })
+  if (!messages) {
+    return NextResponse.json({ error: 'Invalid or missing parameter: messages' }, { status: 400 })
   }
 
-  const chatModel = new ChatAnthropic({
-    apiKey,
-    model,
-    maxTokens: 1024,
-  })
+  const userMessage = messages.at(-1)
+  if (userMessage?.role !== 'user') {
+    return NextResponse.json({ error: 'Last message must be from the user' }, { status: 400 })
+  }
+  const lastAssistant = messages.at(-2)?.role === 'assistant' ? messages.at(-2)!.text : null
 
   try {
-    const chatResponse = await chatModel.invoke([
-      new SystemMessage(SYSTEM_PROMPT),
-      new HumanMessage(message),
-    ])
+    const current = parseInterviewState(body?.state)
+    const extracted = await extractCriteria(current, userMessage.text, lastAssistant)
+    const { state, action } = planTurn({
+      ...current,
+      criteria: mergeCriteria(current.criteria, extracted.updates),
+      searchSummary: extracted.searchSummary.trim().slice(0, 1000) || current.searchSummary,
+    })
 
-    return NextResponse.json({ response: chatResponse.text }, { status: 200 })
+    if (action.type === 'ask') {
+      const response = await writeQuestion(state, action.group, userMessage.text)
+      return NextResponse.json({ response, state }, { status: 200 })
+    }
+
+    const { message, picks } = await recommendBreeds(state)
+    return NextResponse.json({ response: message, state: { ...state, recommendations: picks } }, { status: 200 })
   } catch (error) {
     console.error('NewDogFinder chat error:', error)
     return NextResponse.json({ error: 'Failed to get response from Claude' }, { status: 500 })
