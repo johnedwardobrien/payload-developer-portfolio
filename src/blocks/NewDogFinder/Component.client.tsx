@@ -211,18 +211,20 @@ export const NewDogFinderClient: React.FC<NewDogFinderClientProps> = ({
                 <motion.div
                   key={message.id}
                   className={cn(
-                    'ndf-message',
+                    'ndf-message space-y-3',
                     message.role === 'user' ? 'ndf-message-user' : 'ndf-message-assistant',
                   )}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2 }}
                 >
-                  {message.text.split('\n\n').map((paragraph, i) => (
-                    <p key={i} className="whitespace-pre-line">
-                      {paragraph}
-                    </p>
-                  ))}
+                  {message.text
+                    .split(/\r?\n+/)
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                    .map((paragraph, i) => (
+                      <p key={i}>{paragraph}</p>
+                    ))}
                 </motion.div>
               ))}
               {isLoading && (

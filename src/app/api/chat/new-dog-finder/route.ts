@@ -72,7 +72,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (action.type !== 'recommend') {
       const question =
         action.type === 'ask'
-          ? pickQuestion(state, action.group)
+          ? pickQuestion(state, action.group, action.fields)
           : rewordQuestion(state, action.group, clarifyingReference(action.phrase, action.options), [])
       const [response, matchProgress] = await Promise.all([question, progress])
       return NextResponse.json(

@@ -89,6 +89,7 @@ const criteriaStateSchema = z.object(
 const tierSchema = z.enum(['hard', 'strong', 'soft'])
 
 export const MAX_CLARIFICATIONS = 2
+export const MAX_QUESTIONS = 10
 
 export const clarificationSchema = z.object({
   group: z.enum(CRITERION_GROUPS),
@@ -104,8 +105,9 @@ export const interviewStateSchema = z.object({
   stage: z.enum(['opening', 'questioning', 'complete']),
   criteria: criteriaStateSchema,
   coverage: z.number().min(0).max(100),
-  questionBudget: z.number().int().min(0).max(3).nullable(),
-  asked: z.array(z.object({ group: z.enum(CRITERION_GROUPS), tier: tierSchema })).max(3),
+  asked: z
+    .array(z.object({ group: z.enum(CRITERION_GROUPS), tier: tierSchema, fields: z.array(z.string()).max(10).default([]) }))
+    .max(MAX_QUESTIONS),
   pendingGroup: z.enum(CRITERION_GROUPS).nullable(),
   pendingClarifications: z.array(clarificationSchema).max(MAX_CLARIFICATIONS).default([]),
   searchSummary: z.string().max(1000),
@@ -131,6 +133,8 @@ export type BreedRecommendation = {
   breedGroup: string | null
   temperament: string[]
   images: BreedImage[]
+  /** A smaller, apartment-friendly option shown under the top three. */
+  isAlternative?: boolean
 }
 
 export const emptyValues: GroupValues = {
@@ -160,7 +164,6 @@ export const createInitialState = (): InterviewState => ({
     ]),
   ) as CriteriaState,
   coverage: 0,
-  questionBudget: null,
   asked: [],
   pendingGroup: null,
   pendingClarifications: [],

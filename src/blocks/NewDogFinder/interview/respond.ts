@@ -19,10 +19,10 @@ const loadStoredPrompts = (): Promise<PromptRow[]> => {
   return promptCache
 }
 
-/** The stored interview_prompts question for the group's most important missing detail, reworded to ask only for what is missing. */
-export const pickQuestion = async (state: InterviewState, group: CriterionGroup): Promise<string> => {
+/** The stored interview_prompts question for one topic, reworded to ask only about that topic. */
+export const pickQuestion = async (state: InterviewState, group: CriterionGroup, fields: string[]): Promise<string> => {
   const rows = await loadStoredPrompts()
-  const missing = missingFields(group, state.criteria[group])
+  const missing = fields.length > 0 ? fields : missingFields(group, state.criteria[group]).slice(0, 1)
   const target = FIELD_PROMPTS[missing[0] ?? '']
   const exact = target
     ? rows.find((row) => row.criterion_key === target.criterionKey && Number(row.position) === target.position)

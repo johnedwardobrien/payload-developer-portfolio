@@ -23,7 +23,7 @@ export const RecommendationList: React.FC<{ recommendations: BreedRecommendation
       return (
         <motion.li
           key={rec.breedId}
-          className="ndf-rec"
+          className={rec.isAlternative ? 'ndf-rec ndf-rec-alt' : 'ndf-rec'}
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.1 + i * 0.12, ease: 'easeOut' }}
@@ -53,8 +53,9 @@ export const RecommendationList: React.FC<{ recommendations: BreedRecommendation
             </Swiper>
           )}
           <div className="ndf-rec-body">
+            {rec.isAlternative && <p className="ndf-rec-alt-label">Also consider</p>}
             <div className="ndf-rec-head">
-              <span className="ndf-rec-rank">{i + 1}</span>
+              {!rec.isAlternative && <span className="ndf-rec-rank">{i + 1}</span>}
               <h3 className="ndf-rec-name">{rec.name}</h3>
               <span className="ndf-rec-match">{rec.matchPercent}% match</span>
             </div>

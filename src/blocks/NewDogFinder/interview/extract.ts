@@ -51,7 +51,7 @@ Rules:
 - A clear "no other pets", "it's just me" or "just me and my partner" sets every unmentioned kid and pet value to "no".
 - importance: "high" when the person stresses it or it constrains the choice (allergies, a cat at home, thin walls), "low" when they say they don't mind, otherwise "normal". You may return status "unknown" with importance "high" to flag a group as relevant without filling values.
 - Loneliness, wanting company or a constant companion is a careAndAlone signal: set its importance to "high", and fill hoursAlone only if they say how long the dog would be alone.
-- Only fill sizePreference, colours or breedGroups when the person expresses that preference.
+- Only fill sizePreference, colours or breedGroups when the person expresses that preference. Never infer sizePreference from the home ("apartment" says nothing about the size they want).
 - Answers to topics other than the question asked still count; record them in their own groups.
 
 Ambiguities:

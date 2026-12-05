@@ -389,6 +389,23 @@
 	overflow: hidden;
 }
 
+.new-dog-finder .ndf-rec-alt {
+	border-style: dashed;
+	background-color: transparent;
+}
+
+.new-dog-finder .ndf-rec-alt .ndf-rec-image {
+	aspect-ratio: 16 / 9;
+}
+
+.new-dog-finder .ndf-rec-alt-label {
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	opacity: 0.7;
+}
+
 .new-dog-finder .ndf-rec-gallery {
 	--swiper-pagination-color: #ffffff;
 	--swiper-pagination-bullet-inactive-color: #ffffff;

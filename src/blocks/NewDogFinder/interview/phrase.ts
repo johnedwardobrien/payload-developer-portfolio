@@ -13,7 +13,8 @@ const SYSTEM_PROMPT = `You reword one interview question for a person choosing a
 Rules:
 - Output exactly one question. No preamble, acknowledgement, explanation, greeting or follow-on text.
 - Never ask about anything already known. Ask only for the missing details. For example, if they said "two kids" but not their ages, ask "How old are the kids?"
-- You may combine several missing details from the list into one short question, e.g. "How old are the kids, and are there any other pets already living in your home?"
+- Ask about exactly one topic. Never join two topics with "and" or "or" (not "Do you like a colour, and do you prefer cuddly or independent?"). Several missing details are listed only when they are the same topic, like kids of different ages or different kinds of pets.
+- When asking about preferred size, never suggest a size from their home. You may add that any size can work with the right breed.
 - Questions about cats, other dogs or small pets must ask about pets that already live in the home, never pets in general. Wild or visiting animals and future plans are different things. Say "other pets already living in your home", not "any pets".
 - For details marked "implied", confirm the guess instead of asking from scratch.
 - Keep the meaning of the reference question. Stay under about 20 words.
@@ -48,7 +49,10 @@ export const clarifyingReference = (phrase: string, options: string[]): string =
   return `By "${phrase}", do you mean ${readings}?`
 }
 
-const isSingleQuestion = (text: string): boolean => text.length > 0 && (text.match(/\?/g) ?? []).length === 1
+const JOINED_TOPICS = /,\s*and\s|\band (do|are|would|is|what|how)\b/i
+
+const isSingleQuestion = (text: string): boolean =>
+  text.length > 0 && (text.match(/\?/g) ?? []).length === 1 && !JOINED_TOPICS.test(text)
 
 /** Rewords the reference question to ask only for what is missing; falls back to the reference unchanged. */
 export const rewordQuestion = async (

@@ -120,6 +120,14 @@ export const FIELD_WEIGHTS: Record<CriterionGroup, Record<string, number>> = {
   softPrefs: { colours: 0.4, breedGroups: 0.2, longLifeImportant: 0.2, affection: 0.1, withStrangers: 0.1 },
 }
 
+/** Fields one question can cover together; every other field is its own topic. */
+export const SHARED_TOPICS: string[][] = [
+  ['youngKids', 'olderKids'],
+  ['cats', 'otherDogs', 'smallPets'],
+]
+
+export const topicOf = (field: string): string[] => SHARED_TOPICS.find((t) => t.includes(field)) ?? [field]
+
 export type StoredPrompt = { criterionKey: string; position: number }
 
 /** The interview_prompts row used as the reference question when a weighted field is missing. */

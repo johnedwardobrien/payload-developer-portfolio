@@ -43,7 +43,7 @@ export const buildFilters = (c: CriteriaState): HardFilter[] => {
   const filters: HardFilter[] = []
   const { livingSpace, allergies, household, softPrefs } = c
 
-  if (livingSpace.values.homeType === 'apartment') {
+  if (livingSpace.values.homeType === 'apartment' && livingSpace.values.sizePreference.length === 0) {
     filters.push({
       key: 'apartment',
       weight: CRITERIA.livingSpace.weight,
@@ -102,7 +102,7 @@ export const buildTargets = (c: CriteriaState): Target[] => {
   if (level !== 'unknown') t.push({ group: 'activity', value: scale('energy_level'), target: ACTIVITY_TARGET[level], weight: 20 })
 
   if (c.livingSpace.values.homeType === 'apartment' || c.livingSpace.values.homeType === 'house_no_yard') {
-    t.push({ group: 'livingSpace', value: scale('adaptability'), target: 5, weight: 5 })
+    t.push({ group: 'livingSpace', value: scale('adaptability'), target: 5, weight: 10 })
   }
   const preferredSizes = c.livingSpace.values.sizePreference.map((s) => SIZE_CATEGORIES.indexOf(s))
   if (preferredSizes.length > 0) {
@@ -207,6 +207,29 @@ export const rankBreeds = (candidates: BreedCandidate[], criteria: CriteriaState
     .slice(0, count)
 }
 
+/**
+ * A smaller apartment-friendly breed to show beside the top three, only when someone in an apartment
+ * wants a large or giant dog and a top pick isn't apartment friendly.
+ */
+export const alsoConsider = (
+  candidates: BreedCandidate[],
+  criteria: CriteriaState,
+  top: RankedBreed[],
+): RankedBreed | null => {
+  const values = criteria.livingSpace.values
+  if (values.homeType !== 'apartment' || !top.some((b) => b.apartment_friendly === false)) return null
+  const smallest = Math.min(...values.sizePreference.map((s) => SIZE_CATEGORIES.indexOf(s)))
+  if (!Number.isFinite(smallest) || smallest < SIZE_CATEGORIES.indexOf('large')) return null
+
+  const smaller = SIZE_CATEGORIES[smallest - 1]!
+  const pool = candidates.filter((b) => b.apartment_friendly === true && !top.some((t) => t.id === b.id))
+  const swapped: CriteriaState = {
+    ...criteria,
+    livingSpace: { ...criteria.livingSpace, values: { ...values, sizePreference: [smaller] } },
+  }
+  return rankBreeds(pool, swapped, 1).find((b) => b.size_category === smaller) ?? null
+}
+
 /** Size of the pool recommendations are drawn from, using the same relaxation as ranking. */
 export const countPassing = (candidates: BreedCandidate[], criteria: CriteriaState, min = 3): MatchProgress => ({
   totalBreeds: candidates.length,
@@ -264,6 +287,8 @@ const SYSTEM_PROMPT = `You are NewDogFinder. The three breeds below were already
 Write:
 - intro: one or two sentences summarising what the person is looking for, in a warm, friendly tone.
 - picks: one entry per breed, with a reason of one or two sentences tied to what the person said. Mention a trade-off if a breed misses something they asked for.
+- The size the person asked for comes first. If a top pick doesn't suit their home (for example a large dog in an apartment), keep it as a top pick and mention the trade-off honestly.
+- If an "Also consider" breed is listed, add a picks entry for it too, framed as an optional smaller option for their home (e.g. "If apartment life with a big dog feels like a stretch, ...").
 Be warm and concise. Do not mention scores, numbers out of 5, or the matching engine.`
 
 const CONGRATS_OPENERS = [
@@ -281,7 +306,9 @@ export type Recommendation = {
 }
 
 export const recommendBreeds = async (state: InterviewState): Promise<Recommendation> => {
-  const ranked = rankBreeds(await loadCandidates(state.searchSummary), state.criteria)
+  const candidates = await loadCandidates(state.searchSummary)
+  const ranked = rankBreeds(candidates, state.criteria)
+  const alternative = alsoConsider(candidates, state.criteria, ranked)
   if (ranked.length === 0) {
     return {
       message: "I couldn't find any breeds in my data that fit. Could you tell me a bit more?",
@@ -290,7 +317,8 @@ export const recommendBreeds = async (state: InterviewState): Promise<Recommenda
     }
   }
 
-  const ids = ranked.map((b) => b.id) as [string, ...string[]]
+  const shown = alternative ? [...ranked, alternative] : ranked
+  const ids = shown.map((b) => b.id) as [string, ...string[]]
   const schema = z.object({
     intro: z.string(),
     picks: z.array(z.object({ breedId: z.enum(ids), reason: z.string() })),
@@ -299,7 +327,9 @@ export const recommendBreeds = async (state: InterviewState): Promise<Recommenda
 Their criteria: ${JSON.stringify(state.criteria)}
 
 Ranked breeds:
-${ranked.map((b, i) => `${i + 1}. ${describeBreed(b)}`).join('\n')}`
+${ranked.map((b, i) => `${i + 1}. ${describeBreed(b)}`).join('\n')}${
+    alternative ? `\n\nAlso consider (smaller, apartment friendly):\n${describeBreed(alternative)}` : ''
+  }`
 
   const [written, images] = await Promise.all([
     callStrict(schema, 'write_recommendations', SYSTEM_PROMPT, user, 800),
@@ -314,7 +344,8 @@ ${ranked.map((b, i) => `${i + 1}. ${describeBreed(b)}`).join('\n')}`
       'Your top three matches are in your Live Match Profile. Tell me if anything has changed and I can adjust them.',
     ].join('\n\n'),
     picks: ranked.map((b) => ({ breedId: b.id, name: b.name })),
-    recommendations: ranked.map((b) => ({
+    recommendations: shown.map((b) => ({
+      ...(b === alternative ? { isAlternative: true } : {}),
       breedId: b.id,
       name: b.name,
       reason: reasons.get(b.id) ?? 'A strong overall match for what you described.',

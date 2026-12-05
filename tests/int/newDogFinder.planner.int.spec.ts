@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import type { CriterionGroup } from '@/blocks/NewDogFinder/interview/criteria'
+import { SHARED_TOPICS, type CriterionGroup } from '@/blocks/NewDogFinder/interview/criteria'
 import { mergeCriteria, nextClarifications, type CriteriaUpdates } from '@/blocks/NewDogFinder/interview/extract'
 import { groupCredit } from '@/blocks/NewDogFinder/interview/fields'
 import {
+  MAX_QUESTIONS,
   canSkipQuestions,
   computeCoverage,
+  openTopics,
   planTurn,
-  questionsFor,
-  rankGroups,
   remainingQuestions,
+  type TurnAction,
 } from '@/blocks/NewDogFinder/interview/planner'
-import { countPassing, rankBreeds, type BreedCandidate } from '@/blocks/NewDogFinder/interview/recommend'
+import { alsoConsider, countPassing, rankBreeds, type BreedCandidate } from '@/blocks/NewDogFinder/interview/recommend'
 import {
   createInitialState,
   emptyValues,
@@ -55,11 +56,28 @@ const stateFrom = (spec: Fill, overrides: Partial<InterviewState> = {}): Intervi
   return { ...createInitialState(), ...overrides, criteria, coverage: computeCoverage(criteria) }
 }
 
+/** Plans turns with no new answers until the interview recommends. */
+const runUnanswered = (start: InterviewState): { asks: TurnAction[]; state: InterviewState } => {
+  const asks: TurnAction[] = []
+  let turn = planTurn(start)
+  for (let i = 0; i < 20 && turn.action.type !== 'recommend'; i++) {
+    asks.push(turn.action)
+    turn = planTurn(turn.state)
+  }
+  return { asks, state: turn.state }
+}
+
 const ALL_HARD: Fill = {
-  livingSpace: { values: { homeType: 'apartment' } },
+  livingSpace: { values: { homeType: 'apartment', sizePreference: ['small'] } },
   allergies: { values: { hasAllergies: 'no' } },
   household: { values: { youngKids: 'no', olderKids: 'no', cats: 'no', otherDogs: 'no', smallPets: 'no' } },
   activity: { values: { level: 'moderate' } },
+}
+
+/** "I want to get a dog, I live in an apartment, my girlfriend has mild fur allergies" */
+const APARTMENT_ALLERGIES: Fill = {
+  livingSpace: { values: { homeType: 'apartment' } },
+  allergies: { values: { hasAllergies: 'yes' } },
 }
 
 /** "I live in an apartment, I'm single and really lonely. I have no allergies and get a lot of exercise, but my apartment is small." */
@@ -86,17 +104,17 @@ describe('partial credit', () => {
   it('marks a group stated only when every weighted field was stated', () => {
     const criteria = fill(ALL_HARD)
     expect(criteria.household.status).toBe('stated')
-    expect(computeCoverage(criteria)).toBe(75)
+    expect(computeCoverage(criteria)).toBe(80)
   })
 
   it('ignores weight-0 fields for coverage', () => {
-    const criteria = fill({ livingSpace: { values: { sizePreference: ['small'] } } })
-    expect(criteria.livingSpace.status).toBe('implied')
+    const criteria = fill({ allergies: { values: { wantsLowShedding: 'yes' } } })
+    expect(criteria.allergies.status).toBe('implied')
     expect(computeCoverage(criteria)).toBe(0)
   })
 
-  it('scores the lonely single example at about 59%', () => {
-    expect(stateFrom(LONELY_SINGLE).coverage).toBe(59.25)
+  it('scores the lonely single example at about 64%', () => {
+    expect(stateFrom(LONELY_SINGLE).coverage).toBe(64.25)
   })
 
   it('reaches 100 when every weighted field is stated', () => {
@@ -113,21 +131,6 @@ describe('partial credit', () => {
   })
 })
 
-describe('questionsFor', () => {
-  it.each([
-    [0, 3],
-    [59.9, 3],
-    [60, 2],
-    [69.9, 2],
-    [70, 1],
-    [94.9, 1],
-    [95, 0],
-    [100, 0],
-  ])('coverage %d asks %d questions', (coverage, expected) => {
-    expect(questionsFor(coverage)).toBe(expected)
-  })
-})
-
 describe('skip criteria', () => {
   const skippable: Fill = {
     ...ALL_HARD,
@@ -135,13 +138,10 @@ describe('skip criteria', () => {
     softPrefs: { values: { colours: ['black'] } },
   }
 
-  it('short-circuits to zero questions at any coverage', () => {
+  it('recommends straight away once every goal is met', () => {
     const state = stateFrom(skippable)
-    expect(state.coverage).toBe(84)
     expect(canSkipQuestions(state)).toBe(true)
-    const { state: next, action } = planTurn(state)
-    expect(next.questionBudget).toBe(0)
-    expect(action).toEqual({ type: 'recommend' })
+    expect(planTurn(state).action).toEqual({ type: 'recommend' })
   })
 
   it('does not skip when a hard filter is only partly stated', () => {
@@ -149,84 +149,71 @@ describe('skip criteria', () => {
     expect(canSkipQuestions(state)).toBe(false)
   })
 
+  it('does not skip without a size preference, even with the home known', () => {
+    const state = stateFrom({ ...skippable, livingSpace: { values: { homeType: 'apartment' } } })
+    expect(canSkipQuestions(state)).toBe(false)
+    expect(planTurn(state).action).toEqual({ type: 'ask', group: 'livingSpace', fields: ['sizePreference'] })
+  })
+
   it('does not count an implied soft preference', () => {
     const state = stateFrom({ ...skippable, softPrefs: { values: { colours: ['black'] }, status: 'implied' } })
     expect(canSkipQuestions(state)).toBe(false)
   })
 
-  it('skips at 95% or more even when the criteria fail', () => {
+  it('keeps asking at high coverage until a soft preference is stated', () => {
     const state = stateFrom({
       ...ALL_HARD,
       barking: { values: { tolerance: 'low' } },
       trainability: { values: { firstTimeOwner: 'yes', wantsEasyToTrain: 'yes' } },
       careAndAlone: { values: { hoursAlone: '2_to_4', groomingTolerance: 'medium' } },
     })
-    expect(state.coverage).toBe(95)
-    expect(canSkipQuestions(state)).toBe(false)
-    expect(planTurn(state).action).toEqual({ type: 'recommend' })
+    expect(state.coverage).toBe(100)
+    expect(planTurn(state).action).toMatchObject({ type: 'ask', group: 'softPrefs' })
   })
 })
 
 describe('planTurn', () => {
-  it('gives a vague opener 3 questions and asks an unknown hard filter first', () => {
-    const { state, action } = planTurn(stateFrom({}))
-    expect(state.questionBudget).toBe(3)
-    expect(action).toEqual({ type: 'ask', group: 'livingSpace' })
-    expect(state.pendingGroup).toBe('livingSpace')
+  it('asks the apartment and allergies example about size, household, activity, then strong and soft', () => {
+    const { asks, state } = runUnanswered(stateFrom(APARTMENT_ALLERGIES))
+    const asked = asks.map((a) => (a.type === 'recommend' ? '' : `${a.group}:${a.fields.join('+')}`))
+    expect(asked).toEqual([
+      'activity:level',
+      'livingSpace:sizePreference',
+      'household:cats+otherDogs+smallPets',
+      'household:youngKids+olderKids',
+      'barking:tolerance',
+      'softPrefs:colours',
+    ])
+    expect(state.stage).toBe('complete')
   })
 
-  it('asks the lonely single example household, then a strong preference, then a soft preference', () => {
-    const first = planTurn(stateFrom(LONELY_SINGLE))
-    expect(first.state.questionBudget).toBe(3)
-    expect(first.action).toEqual({ type: 'ask', group: 'household' })
+  it('asks about one topic at a time', () => {
+    const { asks } = runUnanswered(stateFrom({}))
+    for (const action of asks) {
+      if (action.type === 'recommend') continue
+      const shared = SHARED_TOPICS.some((t) => action.fields.every((f) => t.includes(f)))
+      expect(action.fields.length === 1 || shared).toBe(true)
+    }
+  })
 
-    const second = planTurn(first.state)
-    expect(second.action.type).toBe('ask')
-    expect(second.state.asked.at(-1)?.tier).toBe('strong')
-
-    const third = planTurn(second.state)
-    expect(third.action).toEqual({ type: 'ask', group: 'softPrefs' })
-
-    expect(planTurn(third.state).action).toEqual({ type: 'recommend' })
+  it('varies the number of questions with what is missing', () => {
+    expect(runUnanswered(stateFrom({})).asks).toHaveLength(8)
+    expect(runUnanswered(stateFrom(LONELY_SINGLE)).asks).toHaveLength(4)
+    expect(runUnanswered(stateFrom({ ...ALL_HARD, barking: { values: { tolerance: 'low' } } })).asks).toHaveLength(1)
   })
 
   it('ranks importance into the gain', () => {
     const start = stateFrom({ allergies: { values: {}, status: 'unknown', importance: 'high' } })
-    expect(start.criteria.allergies.importance).toBe('high')
-    expect(rankGroups(start)[0]).toEqual({ group: 'allergies', gain: 22.5 })
-    expect(planTurn(start).action).toEqual({ type: 'ask', group: 'allergies' })
+    expect(openTopics(start, 'hard')[0]).toEqual({ group: 'allergies', tier: 'hard', fields: ['hasAllergies'], gain: 22.5 })
+    expect(planTurn(start).action).toEqual({ type: 'ask', group: 'allergies', fields: ['hasAllergies'] })
   })
 
-  it('asks strong over soft when the budget is a single question', () => {
-    const { state, action } = planTurn(stateFrom(ALL_HARD))
-    expect(state.coverage).toBe(75)
-    expect(state.questionBudget).toBe(1)
-    expect(action).toEqual({ type: 'ask', group: 'trainability' })
+  it('asks a strong preference before a soft one once hard filters are covered', () => {
+    expect(planTurn(stateFrom(ALL_HARD)).action).toMatchObject({ type: 'ask', group: 'barking' })
   })
 
-  it('puts a soft preference last once a strong preference is stated', () => {
-    const { state, action } = planTurn(
-      stateFrom({
-        ...ALL_HARD,
-        barking: { values: { tolerance: 'low' } },
-        trainability: { values: { firstTimeOwner: 'yes', wantsEasyToTrain: 'yes' } },
-      }),
-    )
-    expect(state.coverage).toBe(90)
-    expect(state.questionBudget).toBe(1)
-    expect(action).toEqual({ type: 'ask', group: 'softPrefs' })
-  })
-
-  it('lets an unknown hard filter preempt reserved slots', () => {
-    const { livingSpace: _skip, ...rest } = ALL_HARD
-    const { action } = planTurn(stateFrom(rest))
-    expect(action).toEqual({ type: 'ask', group: 'livingSpace' })
-  })
-
-  it('ends early when an answer meets the skip criteria', () => {
+  it('ends early when an answer meets every goal', () => {
     const first = planTurn(stateFrom({}))
-    expect(first.state.questionBudget).toBe(3)
-
     const criteria = fill(
       { ...ALL_HARD, barking: { values: { tolerance: 'low' } }, softPrefs: { values: { colours: ['black'] } } },
       first.state.criteria,
@@ -236,11 +223,12 @@ describe('planTurn', () => {
     expect(second.state.asked).toHaveLength(1)
   })
 
-  it('never asks more than 3 questions', () => {
-    let turn = planTurn(stateFrom({}))
-    for (let i = 0; i < 5 && turn.action.type === 'ask'; i++) turn = planTurn(turn.state)
-    expect(turn.state.asked).toHaveLength(3)
-    expect(turn.action).toEqual({ type: 'recommend' })
+  it(`never asks more than ${MAX_QUESTIONS} questions and keeps the strong and soft slots near the cap`, () => {
+    const filler = { group: 'barking' as const, tier: 'strong' as const, fields: [] }
+    const nearCap = stateFrom({}, { stage: 'questioning', asked: Array(MAX_QUESTIONS - 2).fill({ ...filler, tier: 'hard' }) })
+    const { asks, state } = runUnanswered(nearCap)
+    expect(asks.map((a) => (a.type === 'recommend' ? '' : a.group))).toEqual(['barking', 'softPrefs'])
+    expect(state.asked).toHaveLength(MAX_QUESTIONS)
   })
 
   it('keeps recommending after the interview is complete', () => {
@@ -253,34 +241,17 @@ describe('planTurn', () => {
 describe('clarifications', () => {
   const listens = { group: 'trainability' as const, phrase: 'listens', options: ['easy to teach', 'comes back when called'] }
 
-  it('clarifies when the slot already goes to that group', () => {
-    const { state, action } = planTurn(stateFrom(ALL_HARD, { pendingClarifications: [listens] }))
-    expect(action).toEqual({ type: 'clarify', ...listens })
-    expect(state.asked).toEqual([{ group: 'trainability', tier: 'strong' }])
-    expect(state.pendingGroup).toBe('trainability')
-    expect(remainingQuestions(state)).toBe(0)
-  })
+  it('clarifies when the next question is for that group', () => {
+    const spec: Fill = { ...ALL_HARD, careAndAlone: { values: { hoursAlone: 'over_8' } } }
+    const otherGroup = stateFrom(ALL_HARD, { pendingClarifications: [listens] })
+    expect(planTurn(otherGroup).action).toMatchObject({ type: 'ask', group: 'barking' })
 
-  it('does not displace a reserved slot', () => {
-    const barking = { group: 'barking' as const, phrase: 'not too much', options: ['near silent', 'alerts only'] }
-    const { action } = planTurn(stateFrom(ALL_HARD, { pendingClarifications: [barking] }))
-    expect(action).toEqual({ type: 'ask', group: 'trainability' })
-  })
-
-  it('does not displace an unknown hard filter', () => {
-    const active = { group: 'activity' as const, phrase: 'active', options: ['daily runs', 'room to roam'] }
-    expect(planTurn(stateFrom({}, { pendingClarifications: [active] })).action).toEqual({ type: 'ask', group: 'livingSpace' })
-  })
-
-  it('takes a free slot when it outranks the next group', () => {
-    const active = { group: 'activity' as const, phrase: 'active', options: ['daily runs', 'room to roam'] }
-    const spec: Fill = {
-      ...LONELY_SINGLE,
-      activity: { values: { level: 'high' }, importance: 'high' },
-      household: { values: { youngKids: 'no', olderKids: 'no' }, status: 'implied', importance: 'low' },
-    }
-    expect(planTurn(stateFrom(spec)).action).toEqual({ type: 'ask', group: 'household' })
-    expect(planTurn(stateFrom(spec, { pendingClarifications: [active] })).action).toEqual({ type: 'clarify', ...active })
+    const activity = { group: 'activity' as const, phrase: 'active', options: ['daily runs', 'room to roam'] }
+    const { state, action } = planTurn(
+      stateFrom({ ...spec, activity: { values: { level: 'high' }, status: 'implied' } }, { pendingClarifications: [activity] }),
+    )
+    expect(action).toEqual({ type: 'clarify', fields: ['level'], ...activity })
+    expect(state.pendingGroup).toBe('activity')
   })
 
   it('drops clarifications for stated groups and caps them', () => {
@@ -370,10 +341,45 @@ describe('rankBreeds', () => {
     )
     expect(ranked.map((b) => b.id).sort()).toEqual(['a', 'b', 'c'])
   })
+
+  const bigInApartment = fill({ livingSpace: { values: { homeType: 'apartment', sizePreference: ['large'] } } })
+  const big = (id: string, apartment: boolean) =>
+    breed(id, { size_category: 'large', apartment_friendly: apartment, scores: { adaptability: apartment ? 5 : 2 } })
+
+  it('puts the stated size ahead of the apartment, ranking apartment-friendly breeds first within it', () => {
+    const ranked = rankBreeds(
+      [big('mastiff', false), big('greyhound', true), big('shepherd', false), breed('beagle'), breed('pug', { size_category: 'small' })],
+      bigInApartment,
+    )
+    expect(ranked.map((b) => b.id)).toEqual(['greyhound', 'mastiff', 'shepherd'])
+  })
+
+  it('keeps a large breed that is not apartment friendly as the top pick and adds a smaller option', () => {
+    const candidates = [
+      big('mastiff', false),
+      big('dane', false),
+      big('shepherd', false),
+      breed('beagle'),
+      breed('notFriendly', { apartment_friendly: false }),
+      breed('pug', { size_category: 'small' }),
+    ]
+    const ranked = rankBreeds(candidates, bigInApartment)
+    expect(ranked[0]?.apartment_friendly).toBe(false)
+    expect(alsoConsider(candidates, bigInApartment, ranked)?.id).toBe('beagle')
+  })
+
+  it('adds no smaller option outside an apartment or when the top picks suit the home', () => {
+    const house = fill({ livingSpace: { values: { homeType: 'house_yard', sizePreference: ['large'] } } })
+    const candidates = [big('mastiff', false), big('dane', false), big('shepherd', false), breed('beagle')]
+    expect(alsoConsider(candidates, house, rankBreeds(candidates, house))).toBeNull()
+
+    const friendly = [big('a', true), big('b', true), big('c', true), breed('beagle')]
+    expect(alsoConsider(friendly, bigInApartment, rankBreeds(friendly, bigInApartment))).toBeNull()
+  })
 })
 
 describe('countPassing', () => {
-  it('counts breeds passing every hard filter, without relaxation', () => {
+  it('counts the pool after the same relaxation as ranking', () => {
     const criteria = fill({
       livingSpace: { values: { homeType: 'apartment' } },
       softPrefs: { values: { colours: ['red'] } },
@@ -384,7 +390,7 @@ describe('countPassing', () => {
       breed('c'),
       breed('giant', { size_category: 'giant', colours: ['red'] }),
     ]
-    expect(countPassing(candidates, criteria)).toEqual({ totalBreeds: 4, matchingBreeds: 1 })
+    expect(countPassing(candidates, criteria)).toEqual({ totalBreeds: 4, matchingBreeds: 3 })
   })
 
   it('counts every breed before any filter applies', () => {
@@ -396,15 +402,15 @@ describe('countPassing', () => {
 })
 
 describe('final question flag', () => {
-  it('is set when the question just asked uses the last of the budget', () => {
-    const { state, action } = planTurn(stateFrom(ALL_HARD))
+  it('is set when the question just asked meets the last goal', () => {
+    const { state, action } = planTurn(stateFrom({ ...ALL_HARD, barking: { values: { tolerance: 'low' } } }))
     expect(action.type).toBe('ask')
     expect(remainingQuestions(state)).toBe(0)
   })
 
   it('is not set while questions remain', () => {
-    const { state, action } = planTurn(stateFrom({}))
+    const { state, action } = planTurn(stateFrom(APARTMENT_ALLERGIES))
     expect(action.type).toBe('ask')
-    expect(remainingQuestions(state)).toBe(2)
+    expect(remainingQuestions(state)).toBe(5)
   })
 })
