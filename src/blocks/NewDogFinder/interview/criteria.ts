@@ -119,6 +119,30 @@ export const FIELD_WEIGHTS: Record<CriterionGroup, Record<string, number>> = {
   softPrefs: { colours: 0.4, breedGroups: 0.2, longLifeImportant: 0.2, affection: 0.1, withStrangers: 0.1 },
 }
 
+export type StoredPrompt = { criterionKey: string; position: number }
+
+/** The interview_prompts row asked, word for word, when a weighted field is missing. */
+export const FIELD_PROMPTS: Record<string, StoredPrompt> = {
+  homeType: { criterionKey: 'apartment_friendly', position: 1 },
+  hasAllergies: { criterionKey: 'hypoallergenic', position: 1 },
+  youngKids: { criterionKey: 'child_friendly', position: 1 },
+  olderKids: { criterionKey: 'child_friendly', position: 1 },
+  cats: { criterionKey: 'cat_friendly', position: 1 },
+  otherDogs: { criterionKey: 'dog_friendly', position: 1 },
+  smallPets: { criterionKey: 'prey_drive_score', position: 1 },
+  level: { criterionKey: 'energy_level', position: 1 },
+  tolerance: { criterionKey: 'vocalisation', position: 1 },
+  firstTimeOwner: { criterionKey: 'bidability_score', position: 1 },
+  wantsEasyToTrain: { criterionKey: 'bidability_score', position: 2 },
+  hoursAlone: { criterionKey: 'social_needs', position: 1 },
+  groomingTolerance: { criterionKey: 'grooming', position: 1 },
+  colours: { criterionKey: 'primary_colour', position: 1 },
+  breedGroups: { criterionKey: 'breed_group', position: 1 },
+  longLifeImportant: { criterionKey: 'life_span', position: 1 },
+  affection: { criterionKey: 'affection_level', position: 1 },
+  withStrangers: { criterionKey: 'stranger_friendly', position: 1 },
+}
+
 export const FIELD_LABELS: Record<string, string> = {
   homeType: 'type of home and yard',
   sizePreference: 'preferred dog size',

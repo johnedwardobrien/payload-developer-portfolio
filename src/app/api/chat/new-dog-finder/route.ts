@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { extractCriteria, mergeCriteria } from '@/blocks/NewDogFinder/interview/extract'
 import { planTurn } from '@/blocks/NewDogFinder/interview/planner'
 import { recommendBreeds } from '@/blocks/NewDogFinder/interview/recommend'
-import { writeQuestion } from '@/blocks/NewDogFinder/interview/respond'
+import { pickQuestion } from '@/blocks/NewDogFinder/interview/respond'
 import { parseInterviewState } from '@/blocks/NewDogFinder/interview/types'
 
 const MAX_MESSAGES = 30
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     })
 
     if (action.type === 'ask') {
-      const response = await writeQuestion(state, action.group, userMessage.text)
+      const response = await pickQuestion(state, action.group)
       return NextResponse.json({ response, state }, { status: 200 })
     }
 
