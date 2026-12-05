@@ -70,10 +70,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     })
 
     if (action.type !== 'recommend') {
+      const said = messages.filter((m) => m.role === 'user').map((m) => m.text)
       const question =
         action.type === 'ask'
-          ? pickQuestion(state, action.group, action.fields)
-          : rewordQuestion(state, action.group, clarifyingReference(action.phrase, action.options), [])
+          ? pickQuestion(state, action.group, action.fields, said)
+          : rewordQuestion(state, action.group, clarifyingReference(action.phrase, action.options), [], said)
       const [response, matchProgress] = await Promise.all([question, progress])
       return NextResponse.json(
         { response, state, progress: matchProgress, finalQuestion: remainingQuestions(state) === 0 },

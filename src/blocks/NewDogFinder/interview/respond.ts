@@ -20,7 +20,12 @@ const loadStoredPrompts = (): Promise<PromptRow[]> => {
 }
 
 /** The stored interview_prompts question for one topic, reworded to ask only about that topic. */
-export const pickQuestion = async (state: InterviewState, group: CriterionGroup, fields: string[]): Promise<string> => {
+export const pickQuestion = async (
+  state: InterviewState,
+  group: CriterionGroup,
+  fields: string[],
+  said: string[],
+): Promise<string> => {
   const rows = await loadStoredPrompts()
   const missing = fields.length > 0 ? fields : missingFields(group, state.criteria[group]).slice(0, 1)
   const target = FIELD_PROMPTS[missing[0] ?? '']
@@ -33,5 +38,9 @@ export const pickQuestion = async (state: InterviewState, group: CriterionGroup,
 
   const prompt = (exact ?? fallback)?.prompt
   if (!prompt) throw new Error(`NewDogFinder: no stored interview prompt for ${group}`)
-  return rewordQuestion(state, group, prompt, missing)
+  const alternatives = rows
+    .filter((row) => CRITERIA[group].promptKeys.includes(row.criterion_key) && row.prompt !== prompt)
+    .sort((a, b) => Number(a.criterion_key !== exact?.criterion_key) - Number(b.criterion_key !== exact?.criterion_key))
+    .map((row) => row.prompt)
+  return rewordQuestion(state, group, prompt, missing, said, alternatives)
 }

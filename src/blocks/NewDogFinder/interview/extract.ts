@@ -50,6 +50,8 @@ Rules:
 - Fill only the values the message covers; leave the rest "unknown". Do not guess pets from a mention of kids, or kids from a mention of pets.
 - A clear "no other pets", "it's just me" or "just me and my partner" sets every unmentioned kid and pet value to "no".
 - importance: "high" when the person stresses it or it constrains the choice (allergies, a cat at home, thin walls), "low" when they say they don't mind, otherwise "normal". You may return status "unknown" with importance "high" to flag a group as relevant without filling values.
+- Saying they have little or no time for the dog ("no time to take care of it", "I'm very busy", "can't give it much attention") implies activity level very_low or low and careAndAlone groomingTolerance low, and sets careAndAlone importance to "high". Fill hoursAlone only if they say how long the dog would be alone. Record these as "implied"; do not flag them as ambiguous.
+- "A big dog to protect the property" states sizePreference large or giant and implies softPrefs withStrangers guardian.
 - Loneliness, wanting company or a constant companion is a careAndAlone signal: set its importance to "high", and fill hoursAlone only if they say how long the dog would be alone.
 - Only fill sizePreference, colours or breedGroups when the person expresses that preference. Never infer sizePreference from the home ("apartment" says nothing about the size they want).
 - Answers to topics other than the question asked still count; record them in their own groups.
@@ -64,7 +66,7 @@ Ambiguities:
   - barking: "doesn't bark too much" could mean near silent (tolerance low) or barks only to alert (tolerance medium).
   - activity: "active" or "big yard" could mean daily runs or hikes (high) or room to roam and play (moderate).
   - livingSpace: "small place" could mean an apartment or a house with no yard.
-  - careAndAlone: "I work" could mean full days away (4_to_8) or a hybrid or home schedule (2_to_4); "low maintenance" could mean little grooming or little time needed.
+  - careAndAlone: "I work" could mean full days away (4_to_8) or a hybrid or home schedule (2_to_4); a bare "low maintenance" could mean little grooming or little time needed (never flag it when they say outright they have no time).
   - allergies: "a bit allergic" could mean allergy-friendly is required (hasAllergies yes) or a low-shedding coat is just preferred (wantsLowShedding yes).
   - household: flag animals that visit or roam the property versus pets that live in the home only when it is unclear which they mean.
 
