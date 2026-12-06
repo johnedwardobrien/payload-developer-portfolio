@@ -3,6 +3,7 @@ import {
   ACTIVITY_LEVELS,
   AFFECTION,
   BREED_GROUPS,
+  COAT_LENGTHS,
   CRITERION_GROUPS,
   HOME_TYPES,
   HOURS_ALONE,
@@ -50,6 +51,7 @@ export const groupValueSchemas = {
     hoursAlone: z.enum(HOURS_ALONE),
   }),
   softPrefs: z.object({
+    coatLength: z.enum(COAT_LENGTHS),
     colours: z.array(z.enum(PRIMARY_COLOURS)),
     breedGroups: z.array(z.enum(BREED_GROUPS)),
     longLifeImportant: z.enum(TRI_STATE),
@@ -145,7 +147,7 @@ export const emptyValues: GroupValues = {
   barking: { tolerance: 'unknown' },
   trainability: { firstTimeOwner: 'unknown', wantsEasyToTrain: 'unknown' },
   careAndAlone: { groomingTolerance: 'unknown', hoursAlone: 'unknown' },
-  softPrefs: { colours: [], breedGroups: [], longLifeImportant: 'unknown', affection: 'unknown', withStrangers: 'unknown' },
+  softPrefs: { coatLength: 'unknown', colours: [], breedGroups: [], longLifeImportant: 'unknown', affection: 'unknown', withStrangers: 'unknown' },
 }
 
 export const createInitialState = (): InterviewState => ({
@@ -171,8 +173,23 @@ export const createInitialState = (): InterviewState => ({
   recommendations: null,
 })
 
+/** Interviews saved before coat length existed still load, with that answer unknown. */
+const withCoatLength = (value: unknown): unknown => {
+  if (typeof value !== 'object' || value === null) return value
+  const state = value as { criteria?: { softPrefs?: { values?: Record<string, unknown> } } }
+  const soft = state.criteria?.softPrefs
+  if (!soft?.values || 'coatLength' in soft.values) return value
+  return {
+    ...state,
+    criteria: {
+      ...state.criteria,
+      softPrefs: { ...soft, values: { ...soft.values, coatLength: 'unknown' } },
+    },
+  }
+}
+
 /** Parses untrusted client state; anything invalid starts a fresh interview. */
 export const parseInterviewState = (value: unknown): InterviewState => {
-  const result = interviewStateSchema.safeParse(value)
+  const result = interviewStateSchema.safeParse(withCoatLength(value))
   return result.success ? (result.data as InterviewState) : createInitialState()
 }

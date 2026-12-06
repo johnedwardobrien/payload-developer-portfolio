@@ -87,9 +87,9 @@ export const CRITERIA: Record<CriterionGroup, CriterionDefinition> = {
     label: 'Other preferences',
     tier: 'soft',
     weight: 5,
-    columns: ['breed_primary_colours.primary_colour_id', 'breeds.breed_group', 'breeds.life_span_max', 'affection_level', 'stranger_friendly'],
-    promptKeys: ['primary_colour', 'breed_group', 'life_span', 'affection_level', 'stranger_friendly'],
-    description: 'Coat colour, breed type or group, long life span, cuddly versus independent, friendly versus guarding.',
+    columns: ['hair_length', 'breed_primary_colours.primary_colour_id', 'breeds.breed_group', 'breeds.life_span_max', 'affection_level', 'stranger_friendly'],
+    promptKeys: ['hair_length', 'breed_group', 'life_span', 'affection_level', 'stranger_friendly'],
+    description: 'Coat length (short, medium or long), breed type or group, long life span, cuddly versus independent, friendly versus guarding.',
   },
 }
 
@@ -102,6 +102,7 @@ export const TRI_STATE = ['unknown', 'yes', 'no'] as const
 export const LEVELS = ['unknown', 'low', 'medium', 'high'] as const
 export const ACTIVITY_LEVELS = ['unknown', 'very_low', 'low', 'moderate', 'high', 'very_high'] as const
 export const HOURS_ALONE = ['unknown', 'under_2', '2_to_4', '4_to_8', 'over_8'] as const
+export const COAT_LENGTHS = ['unknown', 'short', 'medium', 'long'] as const
 export const AFFECTION = ['unknown', 'independent', 'balanced', 'cuddly'] as const
 export const WITH_STRANGERS = ['unknown', 'guardian', 'balanced', 'friendly'] as const
 
@@ -117,7 +118,7 @@ export const FIELD_WEIGHTS: Record<CriterionGroup, Record<string, number>> = {
   barking: { tolerance: 1 },
   trainability: { firstTimeOwner: 0.6, wantsEasyToTrain: 0.4 },
   careAndAlone: { hoursAlone: 0.6, groomingTolerance: 0.4 },
-  softPrefs: { colours: 0.4, breedGroups: 0.2, longLifeImportant: 0.2, affection: 0.1, withStrangers: 0.1 },
+  softPrefs: { coatLength: 0.4, colours: 0, breedGroups: 0.2, longLifeImportant: 0.2, affection: 0.1, withStrangers: 0.1 },
 }
 
 /** Fields one question can cover together; every other field is its own topic. */
@@ -146,6 +147,7 @@ export const FIELD_PROMPTS: Record<string, StoredPrompt> = {
   wantsEasyToTrain: { criterionKey: 'bidability_score', position: 2 },
   hoursAlone: { criterionKey: 'social_needs', position: 1 },
   groomingTolerance: { criterionKey: 'grooming', position: 1 },
+  coatLength: { criterionKey: 'hair_length', position: 1 },
   colours: { criterionKey: 'primary_colour', position: 1 },
   breedGroups: { criterionKey: 'breed_group', position: 1 },
   longLifeImportant: { criterionKey: 'life_span', position: 1 },
@@ -169,6 +171,7 @@ export const FIELD_LABELS: Record<string, string> = {
   wantsEasyToTrain: 'how easy to train the dog needs to be',
   hoursAlone: 'hours the dog would be alone on a typical day',
   groomingTolerance: 'grooming effort they accept',
+  coatLength: 'coat length they want',
   colours: 'coat colour',
   breedGroups: 'breed type or group',
   longLifeImportant: 'whether a long life span matters',

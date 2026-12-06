@@ -11,10 +11,11 @@ import {
   remainingQuestions,
   type TurnAction,
 } from '@/blocks/NewDogFinder/interview/planner'
-import { alsoConsider, countPassing, rankBreeds, type BreedCandidate } from '@/blocks/NewDogFinder/interview/recommend'
+import { alsoConsider, buildTargets, countPassing, rankBreeds, type BreedCandidate } from '@/blocks/NewDogFinder/interview/recommend'
 import {
   createInitialState,
   emptyValues,
+  parseInterviewState,
   type CriteriaState,
   type CriterionAnswer,
   type GroupValues,
@@ -124,7 +125,7 @@ describe('partial credit', () => {
       trainability: { values: { firstTimeOwner: 'yes', wantsEasyToTrain: 'yes' } },
       careAndAlone: { values: { hoursAlone: '2_to_4', groomingTolerance: 'medium' } },
       softPrefs: {
-        values: { colours: ['black'], breedGroups: ['herding'], longLifeImportant: 'yes', affection: 'cuddly', withStrangers: 'friendly' },
+        values: { coatLength: 'short', colours: ['black'], breedGroups: ['herding'], longLifeImportant: 'yes', affection: 'cuddly', withStrangers: 'friendly' },
       },
     })
     expect(all.coverage).toBe(100)
@@ -135,7 +136,7 @@ describe('skip criteria', () => {
   const skippable: Fill = {
     ...ALL_HARD,
     barking: { values: { tolerance: 'low' } },
-    softPrefs: { values: { colours: ['black'] } },
+    softPrefs: { values: { coatLength: 'short' } },
   }
 
   it('recommends straight away once every goal is met', () => {
@@ -156,7 +157,7 @@ describe('skip criteria', () => {
   })
 
   it('does not count an implied soft preference', () => {
-    const state = stateFrom({ ...skippable, softPrefs: { values: { colours: ['black'] }, status: 'implied' } })
+    const state = stateFrom({ ...skippable, softPrefs: { values: { coatLength: 'short' }, status: 'implied' } })
     expect(canSkipQuestions(state)).toBe(false)
   })
 
@@ -182,7 +183,7 @@ describe('planTurn', () => {
       'household:cats+otherDogs+smallPets',
       'household:youngKids+olderKids',
       'barking:tolerance',
-      'softPrefs:colours',
+      'softPrefs:coatLength',
     ])
     expect(state.stage).toBe('complete')
   })
@@ -215,7 +216,7 @@ describe('planTurn', () => {
   it('ends early when an answer meets every goal', () => {
     const first = planTurn(stateFrom({}))
     const criteria = fill(
-      { ...ALL_HARD, barking: { values: { tolerance: 'low' } }, softPrefs: { values: { colours: ['black'] } } },
+      { ...ALL_HARD, barking: { values: { tolerance: 'low' } }, softPrefs: { values: { coatLength: 'short' } } },
       first.state.criteria,
     )
     const second = planTurn({ ...first.state, criteria })
@@ -232,7 +233,7 @@ describe('planTurn', () => {
   })
 
   it('keeps recommending after the interview is complete', () => {
-    const done = planTurn(stateFrom({ ...ALL_HARD, barking: { values: { tolerance: 'low' } }, softPrefs: { values: { colours: ['red'] } } })).state
+    const done = planTurn(stateFrom({ ...ALL_HARD, barking: { values: { tolerance: 'low' } }, softPrefs: { values: { coatLength: 'long' } } })).state
     expect(done.stage).toBe('complete')
     expect(planTurn(done).action).toEqual({ type: 'recommend' })
   })
@@ -375,6 +376,28 @@ describe('rankBreeds', () => {
 
     const friendly = [big('a', true), big('b', true), big('c', true), breed('beagle')]
     expect(alsoConsider(friendly, bigInApartment, rankBreeds(friendly, bigInApartment))).toBeNull()
+  })
+})
+
+describe('coat length', () => {
+  const targetFor = (length: 'short' | 'medium' | 'long') =>
+    buildTargets(fill({ softPrefs: { values: { coatLength: length } } })).find(
+      (target) => target.value(breed('x', { scores: { hair_length: 3 } })) === 3,
+    )?.target
+
+  it('maps short, medium and long onto hair_length 2, 3 and 4', () => {
+    expect(targetFor('short')).toBe(2)
+    expect(targetFor('medium')).toBe(3)
+    expect(targetFor('long')).toBe(4)
+  })
+
+  it('keeps an interview saved before coat length existed', () => {
+    const saved = createInitialState()
+    saved.searchSummary = 'a small quiet dog'
+    delete (saved.criteria.softPrefs.values as { coatLength?: string }).coatLength
+    const parsed = parseInterviewState(saved)
+    expect(parsed.searchSummary).toBe('a small quiet dog')
+    expect(parsed.criteria.softPrefs.values.coatLength).toBe('unknown')
   })
 })
 

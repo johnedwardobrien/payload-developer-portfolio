@@ -53,7 +53,8 @@ Rules:
 - Saying they have little or no time for the dog ("no time to take care of it", "I'm very busy", "can't give it much attention") implies activity level very_low or low and careAndAlone groomingTolerance low, and sets careAndAlone importance to "high". Fill hoursAlone only if they say how long the dog would be alone. Record these as "implied"; do not flag them as ambiguous.
 - "A big dog to protect the property" states sizePreference large or giant and implies softPrefs withStrangers guardian.
 - Loneliness, wanting company or a constant companion is a careAndAlone signal: set its importance to "high", and fill hoursAlone only if they say how long the dog would be alone.
-- Only fill sizePreference, colours or breedGroups when the person expresses that preference. Never infer sizePreference from the home ("apartment" says nothing about the size they want).
+- Only fill sizePreference, colours, coatLength or breedGroups when the person expresses that preference. Never infer sizePreference from the home ("apartment" says nothing about the size they want).
+- A stated coat length sets softPrefs coatLength to short, medium or long ("short-haired", "a long coat"). Do not infer coat length from grooming time or from a colour.
 - Answers to topics other than the question asked still count; record them in their own groups.
 
 Ambiguities:

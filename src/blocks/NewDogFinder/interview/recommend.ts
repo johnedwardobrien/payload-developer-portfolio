@@ -92,6 +92,7 @@ export const buildFilters = (c: CriteriaState): HardFilter[] => {
 type Target = { group: CriterionGroup; value: (b: BreedCandidate) => number | undefined; target: number; weight: number }
 
 const ACTIVITY_TARGET = { very_low: 1, low: 2, moderate: 3, high: 4, very_high: 5 } as const
+const COAT_LENGTH_TARGET = { short: 2, medium: 3, long: 4 } as const
 
 /** Preferred 1-5 values per scale, from what the person told us. */
 export const buildTargets = (c: CriteriaState): Target[] => {
@@ -155,6 +156,9 @@ export const buildTargets = (c: CriteriaState): Target[] => {
   if (care.hoursAlone === 'over_8') t.push({ group: 'careAndAlone', value: scale('social_needs'), target: 1, weight: 3 })
 
   const soft = c.softPrefs.values
+  if (soft.coatLength !== 'unknown') {
+    t.push({ group: 'softPrefs', value: scale('hair_length'), target: COAT_LENGTH_TARGET[soft.coatLength], weight: 2 })
+  }
   if (soft.affection === 'independent') t.push({ group: 'softPrefs', value: scale('affection_level'), target: 2, weight: 1 })
   if (soft.affection === 'cuddly') t.push({ group: 'softPrefs', value: scale('affection_level'), target: 5, weight: 1 })
   if (soft.withStrangers === 'guardian') t.push({ group: 'softPrefs', value: scale('stranger_friendly'), target: 2, weight: 1 })
