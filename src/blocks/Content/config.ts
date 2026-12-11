@@ -4,8 +4,6 @@ import {
   FixedToolbarFeature,
   HeadingFeature,
   InlineToolbarFeature,
-  UnorderedListFeature,
-  OrderedListFeature,
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
 
@@ -58,8 +56,6 @@ const columnFields: Field[] = [
         return [
           ...rootFeatures,
           HeadingFeature({ enabledHeadingSizes: ['h1', 'h2', 'h3', 'h4'] }),
-          UnorderedListFeature(),
-          OrderedListFeature(),
           FixedToolbarFeature(),
           InlineToolbarFeature(),
         ]

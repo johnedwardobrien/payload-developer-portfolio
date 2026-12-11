@@ -5,7 +5,9 @@ import {
   LinkFeature,
   ParagraphFeature,
   lexicalEditor,
+  OrderedListFeature,
   UnderlineFeature,
+  UnorderedListFeature,
   type LinkFields,
 } from '@payloadcms/richtext-lexical'
 
@@ -15,6 +17,8 @@ export const defaultLexical = lexicalEditor({
     UnderlineFeature(),
     BoldFeature(),
     ItalicFeature(),
+    UnorderedListFeature(),
+    OrderedListFeature(),
     LinkFeature({
       enabledCollections: ['pages', 'posts', 'essays', 'shards'],
       fields: ({ defaultFields }) => {
