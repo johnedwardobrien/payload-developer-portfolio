@@ -176,19 +176,25 @@ body {
 }
 
 .article-prose {
-  color: white;
+  color: #000;
   font-family: var(--zs-font-body);
   font-size: min(5vw, 1.2rem);
-  --tw-prose-body: white;
-  --tw-prose-headings: white;
-  --tw-prose-lead: white;
-  --tw-prose-links: white;
-  --tw-prose-bold: white;
-  --tw-prose-counters: white;
-  --tw-prose-bullets: white;
-  --tw-prose-quotes: white;
-  --tw-prose-captions: white;
-  --tw-prose-code: white;
+  font-weight: 450;
+  --tw-prose-body: #000;
+  --tw-prose-headings: #000;
+  --tw-prose-lead: #000;
+  --tw-prose-links: #000;
+  --tw-prose-bold: #000;
+  --tw-prose-counters: #000;
+  --tw-prose-bullets: #000;
+  --tw-prose-quotes: #000;
+  --tw-prose-captions: #000;
+  --tw-prose-code: #000;
+}
+
+.article-prose :is(strong, b) {
+  color: #000;
+  font-weight: 700;
 }
 
 .article-prose :is(p, li) {
@@ -196,18 +202,9 @@ body {
   letter-spacing: 0.1rem;
 }
 
-.article-sheet .article-prose {
-  color: black;
-  --tw-prose-body: black;
-  --tw-prose-headings: black;
-  --tw-prose-lead: black;
-  --tw-prose-links: black;
-  --tw-prose-bold: black;
-  --tw-prose-counters: black;
-  --tw-prose-bullets: black;
-  --tw-prose-quotes: black;
-  --tw-prose-captions: black;
-  --tw-prose-code: black;
+.article-prose a {
+  font-family: var(--gsc-font-header);
+  color: #000;
 }
 
 .layout-list-panel {

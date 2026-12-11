@@ -50,7 +50,7 @@ export default async function EssayDocPage({ params: paramsPromise }: Args) {
   if (!essay) return <PayloadRedirects url={url} />
 
   return (
-    <article className="min-h-screen bg-pl-gunmetal pb-16 text-white">
+    <article className="min-h-screen bg-[#D6E4F0] pb-16 text-black">
       <PageClient />
 
       <PayloadRedirects disableNotFound url={url} />
@@ -60,7 +60,7 @@ export default async function EssayDocPage({ params: paramsPromise }: Args) {
       <PostHero post={essay} />
 
       <div className="flex flex-col items-center gap-4 pt-8">
-        <div className="mx-auto w-[95%] md:w-[70%] lg:w-[60%] lg:max-w-[43rem]">
+        <div className="mx-auto w-[95%] bg-white p-6 text-black md:w-[70%] md:p-8 lg:w-[60%] lg:max-w-[43rem] lg:p-10">
           <RichText className="article-prose" data={essay.content} enableGutter={false} />
           {essay.relatedEssays && essay.relatedEssays.length > 0 && (
             <RelatedPosts
